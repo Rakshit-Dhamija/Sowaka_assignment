@@ -223,9 +223,8 @@ export async function transferLeadershipIfNeeded(
   room: RoomData,
   myUid: string
 ): Promise<void> {
-  if (room.meta.status !== "lobby") return;
   const leader = room.players?.[room.meta.leaderUid];
-  if (!leader || leader.online) return;
+  if (leader && leader.online) return;
 
   const nextLeaderUid = findNextLeader(room.players, room.meta.leaderUid);
   if (nextLeaderUid && nextLeaderUid === myUid) {
@@ -405,8 +404,9 @@ export async function passTurn(
 
   if (state.phase !== "playing" || state.activeTurnUid !== playerUid) return;
 
+  const winners = state.winners || [];
   const activePlayers = state.turnOrder.filter(
-    (uid) => !state.winners.includes(uid)
+    (uid) => !winners.includes(uid)
   );
   const nextPasses = state.consecutivePasses + 1;
   const now = getServerNow();
@@ -416,8 +416,8 @@ export async function passTurn(
     state.lastPlayerUid &&
     nextPasses >= Math.max(1, activePlayers.length - 1)
   ) {
-    const starter = state.winners.includes(state.lastPlayerUid)
-      ? getNextTurnUid(state.turnOrder, state.lastPlayerUid, state.winners)
+    const starter = winners.includes(state.lastPlayerUid)
+      ? getNextTurnUid(state.turnOrder, state.lastPlayerUid, winners)
       : state.lastPlayerUid;
 
     await update(ref(db, basePath), {
@@ -433,7 +433,7 @@ export async function passTurn(
     return;
   }
 
-  const nextUid = getNextTurnUid(state.turnOrder, playerUid, state.winners);
+  const nextUid = getNextTurnUid(state.turnOrder, playerUid, winners);
   await update(ref(db, `${basePath}/state`), {
     activeTurnUid: nextUid,
     consecutivePasses: nextPasses,
@@ -507,14 +507,12 @@ export async function callBluff(
   const loserName = wasLie ? lastPlay.playerName : challenger.displayName;
   const nextStarterUid = wasLie ? challenger.uid : lastPlay.playerUid;
 
-  const loserHandSnap = await get(
-    ref(db, `${basePath}/privateHands/${loserUid}`)
-  );
-  const loserHand: Card[] = loserHandSnap.exists() ? loserHandSnap.val() : [];
-  const updatedLoserHand = sortHand([...loserHand, ...pile]);
+  const currentLoserCount =
+    (await get(ref(db, `${basePath}/playerCardCounts/${loserUid}`))).val() ||
+    0;
 
   const now = getServerNow();
-  const reveal: RevealResult = {
+  const reveal: RevealResult & { pendingPile?: Card[] } = {
     declaredRank: lastPlay.declaredRank,
     playedCards: lastPlay.cards,
     activePlayerUid: lastPlay.playerUid,
@@ -527,6 +525,7 @@ export async function callBluff(
     nextStarterUid,
     pileSizePickedUp: pile.length,
     resolvedAt: now,
+    pendingPile: pile,
   };
 
   let nextWinners = [...(state.winners || [])];
@@ -538,8 +537,8 @@ export async function callBluff(
   }
 
   await update(ref(db), {
-    [`${basePath}/privateHands/${loserUid}`]: updatedLoserHand,
-    [`${basePath}/playerCardCounts/${loserUid}`]: updatedLoserHand.length,
+    [`${basePath}/playerCardCounts/${loserUid}`]:
+      currentLoserCount + pile.length,
     [`${basePath}/centerPile`]: [],
     [`${basePath}/state/phase`]: "reveal",
     [`${basePath}/state/centerPileCount`]: 0,
@@ -551,6 +550,27 @@ export async function callBluff(
   });
 
   return true;
+}
+
+/**
+ * Adds revealed pile cards to the current user's own private hand
+ * (respects privateHands/$uid security rules).
+ */
+export async function claimPendingPile(
+  roomCode: string,
+  tableId: string,
+  uid: string,
+  currentHand: Card[],
+  pendingPile: Card[]
+): Promise<void> {
+  const code = roomCode.toUpperCase();
+  const basePath = `rooms/${code}/tables/${tableId}`;
+  const updatedHand = sortHand([...currentHand, ...pendingPile]);
+  await update(ref(db), {
+    [`${basePath}/privateHands/${uid}`]: updatedHand,
+    [`${basePath}/playerCardCounts/${uid}`]: updatedHand.length,
+    [`${basePath}/state/lastReveal/pendingPile`]: null,
+  });
 }
 
 export async function finalizeChallengeWindow(

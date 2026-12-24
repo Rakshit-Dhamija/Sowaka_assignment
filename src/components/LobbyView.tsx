@@ -101,11 +101,29 @@ export function LobbyView({
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(inviteUrl);
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(inviteUrl);
+      } else {
+        throw new Error("Clipboard API unavailable");
+      }
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Clipboard fallback ignored
+      try {
+        const textArea = document.createElement("textarea");
+        textArea.value = inviteUrl;
+        textArea.style.position = "fixed";
+        textArea.style.left = "-9999px";
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        document.execCommand("copy");
+        document.body.removeChild(textArea);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      } catch {
+        // Ignore if browser blocks copy completely
+      }
     }
   };
 
@@ -287,24 +305,26 @@ export function LobbyView({
               <div className="flex justify-between text-xs text-slate-300">
                 <span>Time per Turn</span>
                 <span className="font-bold text-amber-400">
-                  {room.config.turnDurationSec ?? 20}s
+                  {(room.config.turnDurationSec ?? 20) === 0
+                    ? "No Limit"
+                    : `${room.config.turnDurationSec ?? 20}s`}
                 </span>
               </div>
-              <div className="grid grid-cols-5 gap-1.5">
-                {[10, 15, 20, 30, 45].map((sec) => (
+              <div className="grid grid-cols-6 gap-1">
+                {[0, 10, 15, 20, 30, 45].map((sec) => (
                   <button
                     key={sec}
                     type="button"
                     onClick={() =>
                       updateRoomConfig(roomCode, { turnDurationSec: sec })
                     }
-                    className={`py-1.5 rounded-lg text-xs font-bold border transition ${
+                    className={`py-1.5 rounded-lg text-[11px] font-bold border transition ${
                       (room.config.turnDurationSec ?? 20) === sec
                         ? "bg-amber-400 text-slate-950 border-amber-400"
                         : "bg-slate-800 text-slate-300 border-slate-700"
                     }`}
                   >
-                    {sec}s
+                    {sec === 0 ? "Off" : `${sec}s`}
                   </button>
                 ))}
               </div>

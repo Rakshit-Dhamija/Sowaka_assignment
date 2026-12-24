@@ -23,7 +23,7 @@
             ".validate": "newData.isBoolean()"
           },
           "turnDurationSec": {
-            ".validate": "newData.isNumber() && newData.val() >= 5 && newData.val() <= 120"
+            ".validate": "newData.isNumber() && (newData.val() === 0 || (newData.val() >= 5 && newData.val() <= 120))"
           }
         },
         "players": {
@@ -48,7 +48,7 @@
               ".write": "auth != null"
             },
             "challengeLock": {
-              ".write": "auth != null && (!data.exists() || data.child('challengerUid').val() === null || root.child('rooms').child($roomCode).child('meta').child('leaderUid').val() === auth.uid)"
+              ".write": "auth != null && (!data.exists() || data.child('challengerUid').val() === null || newData.child('challengerUid').val() === null || root.child('rooms').child($roomCode).child('meta').child('leaderUid').val() === auth.uid)"
             },
             "lastPlay": {
               ".write": "auth != null"

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { User } from "firebase/auth";
 import {
@@ -28,8 +28,11 @@ import {
   TableData,
   TURN_DURATION_MS,
 } from "@/types/game";
+import { ref, set } from "firebase/database";
+import { db } from "@/lib/firebase";
 import {
   callBluff,
+  claimPendingPile,
   finalizeChallengeWindow,
   finalizeRevealPhase,
   passTurn,
@@ -37,6 +40,7 @@ import {
   returnToLobby,
   sendReaction,
 } from "@/lib/roomService";
+import { resolveDeckCount } from "@/lib/bluffEngine";
 import { PlayingCard } from "@/components/PlayingCard";
 import { CardHand } from "@/components/CardHand";
 import { ReactionBar } from "@/components/ReactionBar";
@@ -104,6 +108,33 @@ export function GameTable({
     return () => clearInterval(interval);
   }, []);
 
+  // Claim pending pile cards into own private hand when losing a bluff challenge
+  const claimedRevealRef = useRef<number | null>(null);
+  useEffect(() => {
+    const reveal = state.lastReveal as
+      | (NonNullable<typeof state.lastReveal> & { pendingPile?: Card[] })
+      | null
+      | undefined;
+    if (
+      state.phase !== "reveal" ||
+      !reveal ||
+      reveal.loserUid !== currentUser.uid ||
+      !reveal.pendingPile ||
+      reveal.pendingPile.length === 0 ||
+      claimedRevealRef.current === reveal.resolvedAt
+    ) {
+      return;
+    }
+    claimedRevealRef.current = reveal.resolvedAt;
+    claimPendingPile(
+      roomCode,
+      state.tableId,
+      currentUser.uid,
+      myHand,
+      reveal.pendingPile
+    );
+  }, [state.phase, state.lastReveal, state.tableId, roomCode, currentUser.uid, myHand]);
+
   // Reset card selection when turn changes
   useEffect(() => {
     setSelectedIds([]);
@@ -112,16 +143,38 @@ export function GameTable({
     }
   }, [state.activeTurnUid, state.targetRank, state.phase]);
 
-  // Auto-transition timers (leader or active client triggers idempotent updates)
+  // Auto-transition timers (with ref lock to prevent duplicate Firebase writes)
+  const transitionLockRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!isLeader && state.activeTurnUid !== currentUser.uid) return;
+    if (isSpectator && !isLeader) return;
+    if (
+      state.turnOrder.filter((uid) => !winners.includes(uid) && players[uid]?.online)
+        .length === 0
+    ) {
+      return;
+    }
+
+    const tryRun = (key: string, fn: () => Promise<void>) => {
+      if (transitionLockRef.current === key) return;
+      transitionLockRef.current = key;
+      fn().finally(() => {
+        setTimeout(() => {
+          if (transitionLockRef.current === key) {
+            transitionLockRef.current = null;
+          }
+        }, 1500);
+      });
+    };
 
     if (
       state.phase === "challenge_window" &&
       state.challengeExpiresAt &&
       now >= state.challengeExpiresAt
     ) {
-      finalizeChallengeWindow(roomCode, state.tableId);
+      tryRun(`challenge_${state.challengeExpiresAt}`, () =>
+        finalizeChallengeWindow(roomCode, state.tableId)
+      );
+      return;
     }
 
     if (
@@ -129,23 +182,34 @@ export function GameTable({
       state.revealExpiresAt &&
       now >= state.revealExpiresAt
     ) {
-      finalizeRevealPhase(roomCode, state.tableId);
+      tryRun(`reveal_${state.revealExpiresAt}`, () =>
+        finalizeRevealPhase(roomCode, state.tableId)
+      );
+      return;
     }
 
     if (state.phase === "playing" && state.activeTurnUid) {
+      const hasLimit = (room.config.turnDurationSec ?? 20) > 0;
       const activeIsOffline = !players[state.activeTurnUid]?.online;
-      const expired = Boolean(state.turnExpiresAt && now >= state.turnExpiresAt);
+      const expired =
+        hasLimit && Boolean(state.turnExpiresAt && now >= state.turnExpiresAt);
       if (activeIsOffline || expired) {
-        passTurn(roomCode, state.tableId, state.activeTurnUid);
+        tryRun(
+          `pass_${state.activeTurnUid}_${state.turnExpiresAt ?? "offline"}`,
+          () => passTurn(roomCode, state.tableId, state.activeTurnUid!)
+        );
       }
     }
-  }, [now, state, roomCode, isLeader, currentUser.uid]);
+  }, [now, state, roomCode, isLeader, isSpectator, players]);
+
+  const maxCardsPerPlay =
+    resolveDeckCount(room.config.deckCount, state.turnOrder.length) * 4;
 
   const toggleCard = (cardId: string) => {
     setSelectedIds((prev) =>
       prev.includes(cardId)
         ? prev.filter((id) => id !== cardId)
-        : prev.length < 4
+        : prev.length < maxCardsPerPlay
         ? [...prev, cardId]
         : prev
     );
@@ -202,10 +266,11 @@ export function GameTable({
   };
 
   // Compute active countdown progress
+  const hasTurnLimit = (room.config.turnDurationSec ?? 20) > 0;
   const configuredTurnMs = (room.config.turnDurationSec ?? 20) * 1000;
   let progressPct = 0;
   let secondsLeft = 0;
-  if (state.phase === "playing" && state.turnExpiresAt) {
+  if (state.phase === "playing" && hasTurnLimit && state.turnExpiresAt) {
     const remaining = Math.max(0, state.turnExpiresAt - now);
     secondsLeft = Math.ceil(remaining / 1000);
     progressPct = Math.min(100, (remaining / configuredTurnMs) * 100);
@@ -291,7 +356,16 @@ export function GameTable({
             </button>
             <button
               type="button"
-              onClick={() => router.push("/")}
+              onClick={async () => {
+                try {
+                  const basePath = isSpectator
+                    ? `rooms/${roomCode.toUpperCase()}/spectators/${currentUser.uid}/online`
+                    : `rooms/${roomCode.toUpperCase()}/players/${currentUser.uid}/online`;
+                  await set(ref(db, basePath), false);
+                } finally {
+                  router.push("/");
+                }
+              }}
               className="p-2 rounded-xl bg-slate-800 hover:bg-rose-500/20 hover:text-rose-300 text-slate-400 transition"
               title="Exit to home"
               aria-label="Exit to home"
@@ -384,6 +458,9 @@ export function GameTable({
                   <span className="text-[11px] font-semibold truncate max-w-[60px]">
                     {uid === currentUser.uid ? "You" : p.displayName.split(" ")[0]}
                   </span>
+                  {uid === room.meta.leaderUid && (
+                    <Crown className="w-3 h-3 text-amber-400 shrink-0" />
+                  )}
                   {isActive && !won && !isOffline && (
                     <span className="text-[9px] px-1 py-0.5 rounded bg-emerald-400 text-slate-950 font-black">
                       TURN
@@ -511,10 +588,17 @@ export function GameTable({
                   {table.lastPlay.cardCount}× {table.lastPlay.declaredRank}
                 </strong>
               </p>
-              <div className="flex justify-center gap-1.5">
-                {Array.from({ length: table.lastPlay.cardCount }).map((_, i) => (
+              <div className="flex justify-center items-center gap-1.5 flex-wrap">
+                {Array.from({
+                  length: Math.min(5, table.lastPlay.cardCount),
+                }).map((_, i) => (
                   <PlayingCard key={i} faceDown size="sm" />
                 ))}
+                {table.lastPlay.cardCount > 5 && (
+                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-xs font-black text-emerald-300">
+                    +{table.lastPlay.cardCount - 5} more
+                  </span>
+                )}
               </div>
 
               {canCallBluff ? (
@@ -593,13 +677,13 @@ export function GameTable({
                 <p className="text-[10px] uppercase tracking-wider text-slate-400 mb-1.5 text-center">
                   Declare Rank
                 </p>
-                <div className="flex gap-1 overflow-x-auto pb-1 no-scrollbar">
+                <div className="grid grid-cols-7 gap-1.5">
                   {STANDARD_RANKS.map((rank) => (
                     <button
                       key={rank}
                       type="button"
                       onClick={() => setDeclaredRank(rank)}
-                      className={`shrink-0 w-9 h-9 rounded-lg text-xs font-bold border transition ${
+                      className={`h-9 rounded-lg text-xs font-bold border transition ${
                         declaredRank === rank
                           ? "bg-amber-400 text-slate-950 border-amber-400"
                           : "bg-slate-800 text-slate-300 border-slate-700"
@@ -617,6 +701,7 @@ export function GameTable({
               selectedIds={selectedIds}
               onToggleCard={toggleCard}
               disabled={!isMyTurn}
+              maxSelectable={maxCardsPerPlay}
             />
 
             <div className="px-4 pt-2 flex gap-2">
@@ -641,7 +726,7 @@ export function GameTable({
                 {selectedIds.length > 0
                   ? `Play ${selectedIds.length}× ${state.targetRank ?? declaredRank}`
                   : isMyTurn
-                  ? "Select 1–4 Cards"
+                  ? `Select 1–${maxCardsPerPlay} Cards`
                   : "Waiting..."}
               </button>
             </div>

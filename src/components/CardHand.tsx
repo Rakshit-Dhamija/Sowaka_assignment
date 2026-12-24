@@ -9,6 +9,7 @@ interface CardHandProps {
   selectedIds: string[];
   onToggleCard: (cardId: string) => void;
   disabled?: boolean;
+  maxSelectable?: number;
 }
 
 export function CardHand({
@@ -16,6 +17,7 @@ export function CardHand({
   selectedIds,
   onToggleCard,
   disabled = false,
+  maxSelectable = MAX_CARDS_PER_PLAY,
 }: CardHandProps) {
   if (cards.length === 0) {
     return (
@@ -26,24 +28,20 @@ export function CardHand({
   }
 
   return (
-    <div className="w-full overflow-x-auto pb-2 pt-6 px-4 no-scrollbar">
-      <div className="flex items-end justify-center min-w-max mx-auto">
-        {cards.map((card, idx) => {
+    <div className="w-full max-h-44 overflow-y-auto py-3 px-3 no-scrollbar">
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        {cards.map((card) => {
           const isSelected = selectedIds.includes(card.id);
           const canSelect =
             !disabled &&
-            (isSelected || selectedIds.length < MAX_CARDS_PER_PLAY);
+            (isSelected || selectedIds.length < maxSelectable);
           return (
-            <div
-              key={card.id}
-              className={idx === 0 ? "" : "-ml-7 sm:-ml-5"}
-              style={{ zIndex: isSelected ? 40 : idx }}
-            >
+            <div key={card.id} className="transition-transform">
               <PlayingCard
                 card={card}
                 selected={isSelected}
                 onClick={canSelect ? () => onToggleCard(card.id) : undefined}
-                size="md"
+                size="sm"
               />
             </div>
           );
