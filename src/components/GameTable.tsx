@@ -1,0 +1,793 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { User } from "firebase/auth";
+import {
+  AlertTriangle,
+  BookOpen,
+  Crown,
+  Layers,
+  LogOut,
+  RotateCcw,
+  SkipForward,
+  Trophy,
+  Send,
+  Eye,
+  X,
+} from "lucide-react";
+import {
+  AUTO_PASS_GRACE_MS,
+  Card,
+  CHALLENGE_WINDOW_MS,
+  DeclaredRank,
+  PlayerProfile,
+  REVEAL_DURATION_MS,
+  RoomData,
+  STANDARD_RANKS,
+  TableData,
+  TURN_DURATION_MS,
+} from "@/types/game";
+import {
+  callBluff,
+  finalizeChallengeWindow,
+  finalizeRevealPhase,
+  passTurn,
+  playCards,
+  returnToLobby,
+  sendReaction,
+} from "@/lib/roomService";
+import { PlayingCard } from "@/components/PlayingCard";
+import { CardHand } from "@/components/CardHand";
+import { ReactionBar } from "@/components/ReactionBar";
+
+interface GameTableProps {
+  room: RoomData;
+  roomCode: string;
+  table: TableData;
+  myHand: Card[];
+  currentUser: User;
+  isSpectator: boolean;
+}
+
+export function GameTable({
+  room,
+  roomCode,
+  table,
+  myHand,
+  currentUser,
+  isSpectator,
+}: GameTableProps) {
+  const router = useRouter();
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [declaredRank, setDeclaredRank] = useState<DeclaredRank>("A");
+  const [now, setNow] = useState(Date.now());
+  const [busy, setBusy] = useState(false);
+  const [showRules, setShowRules] = useState(false);
+  const [dismissedAlonePrompt, setDismissedAlonePrompt] = useState(false);
+  const [startCountdown, setStartCountdown] = useState(5);
+
+  // 5-second "Get Ready!" countdown when entering a newly started table
+  useEffect(() => {
+    if (startCountdown <= 0) return;
+    const t = setTimeout(() => setStartCountdown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [startCountdown]);
+
+  const state = table.state;
+  const players = room.players || {};
+  const myPlayer: PlayerProfile = players[currentUser.uid] || {
+    uid: currentUser.uid,
+    displayName: currentUser.displayName || "Player",
+    photoURL: currentUser.photoURL || "",
+    online: true,
+    joinedAt: Date.now(),
+    lastSeen: Date.now(),
+  };
+
+  const isMyTurn =
+    !isSpectator &&
+    state.phase === "playing" &&
+    state.activeTurnUid === currentUser.uid;
+  const isLeader = room.meta.leaderUid === currentUser.uid;
+  const winners = state.winners || [];
+  const canCallBluff =
+    !isSpectator &&
+    state.phase === "challenge_window" &&
+    state.lastPlayerUid !== currentUser.uid &&
+    !table.challengeLock?.challengerUid &&
+    !winners.includes(currentUser.uid);
+
+  // Sync clock every 250ms for smooth countdown bars
+  useEffect(() => {
+    const interval = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Reset card selection when turn changes
+  useEffect(() => {
+    setSelectedIds([]);
+    if (state.targetRank) {
+      setDeclaredRank(state.targetRank);
+    }
+  }, [state.activeTurnUid, state.targetRank, state.phase]);
+
+  // Auto-transition timers (leader or active client triggers idempotent updates)
+  useEffect(() => {
+    if (!isLeader && state.activeTurnUid !== currentUser.uid) return;
+
+    if (
+      state.phase === "challenge_window" &&
+      state.challengeExpiresAt &&
+      now >= state.challengeExpiresAt
+    ) {
+      finalizeChallengeWindow(roomCode, state.tableId);
+    }
+
+    if (
+      state.phase === "reveal" &&
+      state.revealExpiresAt &&
+      now >= state.revealExpiresAt
+    ) {
+      finalizeRevealPhase(roomCode, state.tableId);
+    }
+
+    if (state.phase === "playing" && state.activeTurnUid) {
+      const activeIsOffline = !players[state.activeTurnUid]?.online;
+      const expired = Boolean(state.turnExpiresAt && now >= state.turnExpiresAt);
+      if (activeIsOffline || expired) {
+        passTurn(roomCode, state.tableId, state.activeTurnUid);
+      }
+    }
+  }, [now, state, roomCode, isLeader, currentUser.uid]);
+
+  const toggleCard = (cardId: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(cardId)
+        ? prev.filter((id) => id !== cardId)
+        : prev.length < 4
+        ? [...prev, cardId]
+        : prev
+    );
+  };
+
+  const handlePlay = async () => {
+    if (!isMyTurn || selectedIds.length === 0 || busy) return;
+    setBusy(true);
+    try {
+      const selectedCards = myHand.filter((c) => selectedIds.includes(c.id));
+      await playCards(
+        roomCode,
+        state.tableId,
+        myPlayer,
+        myHand,
+        selectedCards,
+        state.targetRank ?? declaredRank
+      );
+      setSelectedIds([]);
+      if (typeof navigator !== "undefined" && navigator.vibrate) {
+        navigator.vibrate(40);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePass = async () => {
+    if (!isMyTurn || !state.targetRank || busy) return;
+    setBusy(true);
+    try {
+      await passTurn(roomCode, state.tableId, currentUser.uid);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCallBluff = async () => {
+    if (!canCallBluff || busy) return;
+    setBusy(true);
+    try {
+      const won = await callBluff(
+        roomCode,
+        state.tableId,
+        myPlayer,
+        room.config.includeJokers
+      );
+      if (won && typeof navigator !== "undefined" && navigator.vibrate) {
+        navigator.vibrate([80, 40, 80]);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Compute active countdown progress
+  const configuredTurnMs = (room.config.turnDurationSec ?? 20) * 1000;
+  let progressPct = 0;
+  let secondsLeft = 0;
+  if (state.phase === "playing" && state.turnExpiresAt) {
+    const remaining = Math.max(0, state.turnExpiresAt - now);
+    secondsLeft = Math.ceil(remaining / 1000);
+    progressPct = Math.min(100, (remaining / configuredTurnMs) * 100);
+  } else if (state.phase === "challenge_window" && state.challengeExpiresAt) {
+    const remaining = Math.max(0, state.challengeExpiresAt - now);
+    secondsLeft = Math.ceil(remaining / 1000);
+    progressPct = Math.min(100, (remaining / CHALLENGE_WINDOW_MS) * 100);
+  } else if (state.phase === "reveal" && state.revealExpiresAt) {
+    const remaining = Math.max(0, state.revealExpiresAt - now);
+    secondsLeft = Math.ceil(remaining / 1000);
+    progressPct = Math.min(100, (remaining / REVEAL_DURATION_MS) * 100);
+  }
+
+  const activePlayer = state.activeTurnUid
+    ? players[state.activeTurnUid]
+    : null;
+  const recentReactions = Object.values(room.reactions || {})
+    .filter((r) => Date.now() - r.createdAt < 4000)
+    .slice(-5);
+
+  const championUid = room.meta.finalWinnerUid;
+  const champion = championUid ? players[championUid] : null;
+
+  const onlineActiveCount = state.turnOrder.filter(
+    (uid) => !winners.includes(uid) && players[uid]?.online
+  ).length;
+  const showAlonePrompt =
+    !isSpectator &&
+    state.phase !== "finished" &&
+    onlineActiveCount <= 1 &&
+    !dismissedAlonePrompt;
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-50 flex flex-col justify-between">
+      {/* Sticky Top Bar */}
+      <header className="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800">
+        <div className="max-w-md mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
+          <div>
+            <p className="text-[10px] uppercase tracking-wider text-slate-400">
+              Target Rank
+            </p>
+            <p className="text-xl font-black text-amber-400 leading-none">
+              {state.targetRank ?? "ANY"}
+            </p>
+          </div>
+
+          <div className="text-center">
+            <p className="text-[10px] uppercase tracking-wider text-slate-400">
+              {state.phase === "challenge_window"
+                ? "Challenge!"
+                : state.phase === "reveal"
+                ? "Reveal"
+                : state.phase === "finished"
+                ? "Finished"
+                : activePlayer?.uid === currentUser.uid
+                ? "Your Turn"
+                : activePlayer?.displayName || "—"}
+            </p>
+            <p className="text-sm font-bold text-slate-100">
+              {state.phase === "finished"
+                ? "Game Over"
+                : `${secondsLeft}s`}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <div className="text-right">
+              <p className="text-[10px] uppercase tracking-wider text-slate-400 flex items-center justify-end gap-1">
+                <Layers className="w-3 h-3" /> Pile
+              </p>
+              <p className="text-xl font-black text-emerald-400 leading-none">
+                {state.centerPileCount}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowRules(true)}
+              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
+              title="Game rules"
+              aria-label="Game rules"
+            >
+              <BookOpen className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push("/")}
+              className="p-2 rounded-xl bg-slate-800 hover:bg-rose-500/20 hover:text-rose-300 text-slate-400 transition"
+              title="Exit to home"
+              aria-label="Exit to home"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+        {/* Countdown Progress Bar */}
+        <div className="h-1 w-full bg-slate-800">
+          <div
+            className={`h-full transition-all duration-200 ${
+              state.phase === "challenge_window"
+                ? "bg-rose-500"
+                : state.phase === "reveal"
+                ? "bg-amber-400"
+                : isMyTurn
+                ? "bg-emerald-400"
+                : "bg-sky-500"
+            }`}
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+      </header>
+
+      {/* Main Felt Table Area */}
+      <main className="flex-1 max-w-md w-full mx-auto px-4 py-4 flex flex-col items-center justify-between gap-4">
+        {/* Tournament Round & Table Badge */}
+        {room.config.mode === "tournament" && room.tournament && (
+          <div className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs">
+            <span className="font-bold text-amber-400">
+              Round {room.tournament.roundNumber} · Table {state.podIndex + 1} of{" "}
+              {room.tournament.podIds?.length || 1}
+            </span>
+            <span className="text-slate-300">
+              Top {state.advanceCount} advance
+            </span>
+          </div>
+        )}
+
+        {/* Prominent Turn Banner */}
+        {state.phase === "playing" && (
+          <div
+            className={`w-full py-2.5 px-4 rounded-2xl text-center font-black tracking-wide transition-all ${
+              isMyTurn
+                ? "bg-emerald-500 text-slate-950 text-base shadow-lg shadow-emerald-500/30 animate-pulse"
+                : "bg-sky-500/15 border border-sky-400/40 text-sky-200 text-sm"
+            }`}
+          >
+            {isMyTurn
+              ? state.targetRank
+                ? `YOUR TURN — Play ${state.targetRank} or Pass`
+                : "YOUR TURN — Pick 1–4 Cards & Declare a Rank!"
+              : `${activePlayer?.displayName || "Player"}'s Turn`}
+          </div>
+        )}
+
+        {/* Opponents Strip */}
+        <div className="w-full flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+          {state.turnOrder.map((uid) => {
+            const p = players[uid];
+            if (!p) return null;
+            const count = table.playerCardCounts?.[uid] ?? 0;
+            const isActive = state.activeTurnUid === uid;
+            const won = winners.includes(uid);
+            const isOffline = !p.online;
+            const onlineActiveCount = state.turnOrder.filter(
+    (uid) => !winners.includes(uid) && players[uid]?.online
+  ).length;
+  const showAlonePrompt =
+    !isSpectator &&
+    state.phase !== "finished" &&
+    onlineActiveCount <= 1 &&
+    !dismissedAlonePrompt;
+
+  return (
+              <div
+                key={uid}
+                className={`shrink-0 px-3 py-2 rounded-xl border text-center min-w-[76px] transition ${
+                  won
+                    ? "bg-amber-500/20 border-amber-400/60"
+                    : isOffline
+                    ? "bg-slate-900/50 border-rose-500/40 opacity-70"
+                    : isActive
+                    ? "bg-emerald-500/15 border-emerald-400 shadow-lg shadow-emerald-500/10"
+                    : "bg-slate-900 border-slate-800"
+                }`}
+              >
+                <div className="flex items-center justify-center gap-1 mb-0.5">
+                  <span className="text-[11px] font-semibold truncate max-w-[60px]">
+                    {uid === currentUser.uid ? "You" : p.displayName.split(" ")[0]}
+                  </span>
+                  {isActive && !won && !isOffline && (
+                    <span className="text-[9px] px-1 py-0.5 rounded bg-emerald-400 text-slate-950 font-black">
+                      TURN
+                    </span>
+                  )}
+                  {won && <Trophy className="w-3 h-3 text-amber-400" />}
+                </div>
+                <span
+                  className={`text-xs font-bold ${
+                    isOffline && !won ? "text-rose-400" : "text-slate-300"
+                  }`}
+                >
+                  {won
+                    ? "OUT!"
+                    : isOffline
+                    ? "Offline"
+                    : `${count} card${count === 1 ? "" : "s"}`}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Floating Emoji Reactions */}
+        {recentReactions.length > 0 && (
+          <div className="flex items-center justify-center gap-2 flex-wrap">
+            {recentReactions.map((r) => (
+              <span
+                key={r.id}
+                className="px-2.5 py-1 rounded-full bg-slate-800/90 border border-slate-700 text-xs flex items-center gap-1 animate-bounce"
+              >
+                <span>{r.emoji}</span>
+                <span className="text-slate-300">
+                  {r.displayName.split(" ")[0]}
+                </span>
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* Center Card Table */}
+        <div className="w-full flex-1 rounded-3xl bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-emerald-900/50 via-emerald-950/70 to-slate-900 border border-emerald-700/30 p-5 flex flex-col items-center justify-center gap-4 min-h-[240px]">
+          {/* Finished State */}
+          {state.phase === "finished" && (
+            <div className="text-center space-y-4">
+              <Crown className="w-12 h-12 text-amber-400 mx-auto" />
+              <h2 className="text-2xl font-black text-amber-400">
+                {champion
+                  ? `${champion.displayName} Wins!`
+                  : "Table Finished!"}
+              </h2>
+              <p className="text-xs text-slate-300">
+                {room.config.mode === "tournament"
+                  ? "Advancing players move to the next round."
+                  : "Thanks for playing Bluff!"}
+              </p>
+              <div className="flex flex-col sm:flex-row gap-2 justify-center pt-1">
+                {isLeader && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      try {
+                        await returnToLobby(roomCode, room);
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                    className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-1.5 transition"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    Back to Lobby / New Game
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => router.push("/")}
+                  className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm flex items-center justify-center gap-1.5 transition"
+                >
+                  <LogOut className="w-4 h-4" />
+                  Exit Room
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Reveal Phase */}
+          {state.phase === "reveal" && state.lastReveal && (
+            <div className="text-center space-y-3 w-full">
+              <div
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider ${
+                  state.lastReveal.wasLie
+                    ? "bg-rose-500 text-white"
+                    : "bg-emerald-500 text-slate-950"
+                }`}
+              >
+                {state.lastReveal.wasLie ? "BLUFF CAUGHT!" : "TELLING THE TRUTH!"}
+              </div>
+              <p className="text-xs text-slate-300">
+                <strong>{state.lastReveal.activePlayerName}</strong> claimed{" "}
+                {state.lastReveal.playedCards.length}×{" "}
+                <strong className="text-amber-400">
+                  {state.lastReveal.declaredRank}
+                </strong>
+              </p>
+              <div className="flex justify-center gap-2 flex-wrap">
+                {state.lastReveal.playedCards.map((card) => (
+                  <PlayingCard key={card.id} card={card} size="md" />
+                ))}
+              </div>
+              <p className="text-xs font-semibold text-amber-200">
+                {state.lastReveal.loserName} picks up{" "}
+                {state.lastReveal.pileSizePickedUp} cards!
+              </p>
+            </div>
+          )}
+
+          {/* Challenge Window */}
+          {state.phase === "challenge_window" && table.lastPlay && (
+            <div className="text-center space-y-4 w-full">
+              <p className="text-sm text-slate-200">
+                <strong>{table.lastPlay.playerName}</strong> played{" "}
+                <strong className="text-amber-400">
+                  {table.lastPlay.cardCount}× {table.lastPlay.declaredRank}
+                </strong>
+              </p>
+              <div className="flex justify-center gap-1.5">
+                {Array.from({ length: table.lastPlay.cardCount }).map((_, i) => (
+                  <PlayingCard key={i} faceDown size="sm" />
+                ))}
+              </div>
+
+              {canCallBluff ? (
+                <button
+                  type="button"
+                  onClick={handleCallBluff}
+                  disabled={busy}
+                  className="w-full py-4 rounded-2xl bg-rose-600 hover:bg-rose-500 active:scale-95 transition text-white font-black text-xl tracking-wide shadow-lg shadow-rose-600/40 flex items-center justify-center gap-2 animate-pulse"
+                >
+                  <AlertTriangle className="w-6 h-6" />
+                  CALL BLUFF!
+                </button>
+              ) : (
+                <p className="text-xs text-slate-400">
+                  Waiting for challenges ({secondsLeft}s)...
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Playing Phase Center Pile */}
+          {state.phase === "playing" && (
+            <div className="text-center space-y-3">
+              {state.centerPileCount > 0 ? (
+                <div className="relative flex items-center justify-center h-24">
+                  <PlayingCard faceDown size="md" className="-rotate-6" />
+                  <PlayingCard
+                    faceDown
+                    size="md"
+                    className="absolute rotate-6 translate-x-2"
+                  />
+                  <span className="absolute -bottom-2 px-2.5 py-0.5 rounded-full bg-slate-900 border border-emerald-500/50 text-xs font-bold text-emerald-300">
+                    {state.centerPileCount} in pile
+                  </span>
+                </div>
+              ) : (
+                <div className="w-16 h-24 rounded-xl border-2 border-dashed border-emerald-500/40 flex items-center justify-center text-[10px] text-emerald-300/60 mx-auto">
+                  Empty
+                </div>
+              )}
+              <p className="text-xs text-slate-300">
+                {isMyTurn
+                  ? state.targetRank
+                    ? `Select 1–4 cards claiming ${state.targetRank}, or Pass.`
+                    : "Select 1–4 cards and declare a Rank!"
+                  : `Waiting for ${activePlayer?.displayName || "player"}...`}
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Spectator Badge + Reaction Bar */}
+        {(isSpectator || state.winners?.includes(currentUser.uid)) && (
+          <div className="w-full space-y-2">
+            <div className="flex items-center justify-center gap-1.5 text-xs text-amber-300">
+              <Eye className="w-3.5 h-3.5" />
+              <span>
+                {isSpectator ? "Spectator Mode" : "You Finished — Watching Live"}
+              </span>
+            </div>
+            <ReactionBar
+              onSend={(emoji) =>
+                sendReaction(roomCode, currentUser, emoji, state.tableId)
+              }
+            />
+          </div>
+        )}
+      </main>
+
+      {/* Bottom Hand & Controls */}
+      {!isSpectator && !state.winners?.includes(currentUser.uid) && (
+        <footer className="bg-slate-900/95 border-t border-slate-800 pb-4 pt-2">
+          <div className="max-w-md mx-auto">
+            {isMyTurn && !state.targetRank && (
+              <div className="px-4 pb-2">
+                <p className="text-[10px] uppercase tracking-wider text-slate-400 mb-1.5 text-center">
+                  Declare Rank
+                </p>
+                <div className="flex gap-1 overflow-x-auto pb-1 no-scrollbar">
+                  {STANDARD_RANKS.map((rank) => (
+                    <button
+                      key={rank}
+                      type="button"
+                      onClick={() => setDeclaredRank(rank)}
+                      className={`shrink-0 w-9 h-9 rounded-lg text-xs font-bold border transition ${
+                        declaredRank === rank
+                          ? "bg-amber-400 text-slate-950 border-amber-400"
+                          : "bg-slate-800 text-slate-300 border-slate-700"
+                      }`}
+                    >
+                      {rank}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <CardHand
+              cards={myHand}
+              selectedIds={selectedIds}
+              onToggleCard={toggleCard}
+              disabled={!isMyTurn}
+            />
+
+            <div className="px-4 pt-2 flex gap-2">
+              {state.targetRank && (
+                <button
+                  type="button"
+                  disabled={!isMyTurn || busy}
+                  onClick={handlePass}
+                  className="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 font-bold text-sm flex items-center justify-center gap-1.5 transition active:scale-95"
+                >
+                  <SkipForward className="w-4 h-4" />
+                  Pass
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={!isMyTurn || selectedIds.length === 0 || busy}
+                onClick={handlePlay}
+                className="flex-1 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-black text-sm flex items-center justify-center gap-2 transition active:scale-95"
+              >
+                <Send className="w-4 h-4" />
+                {selectedIds.length > 0
+                  ? `Play ${selectedIds.length}× ${state.targetRank ?? declaredRank}`
+                  : isMyTurn
+                  ? "Select 1–4 Cards"
+                  : "Waiting..."}
+              </button>
+            </div>
+          </div>
+        </footer>
+      )}
+      {/* 5-Second Game Start Countdown Overlay */}
+      {startCountdown > 0 && state.phase === "playing" && (
+        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center space-y-4">
+          <p className="text-sm uppercase tracking-[0.25em] text-amber-400 font-bold">
+            Get Ready!
+          </p>
+          <div className="text-8xl font-black text-emerald-400 animate-ping">
+            {startCountdown}
+          </div>
+          <p className="text-sm text-slate-300">
+            Cards are dealt. Game starts in {startCountdown}s...
+          </p>
+        </div>
+      )}
+
+      {/* Alone in Game Prompt */}
+      {showAlonePrompt && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-3xl bg-slate-900 border border-amber-500/40 p-6 text-center space-y-4">
+            <h3 className="text-xl font-black text-amber-400">
+              Still want to play?
+            </h3>
+            <p className="text-sm text-slate-300">
+              You&apos;re the only active player left online at this table.
+            </p>
+            <div className="flex flex-col gap-2">
+              {isLeader && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      await returnToLobby(roomCode, room);
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                  className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition"
+                >
+                  Back to Lobby / New Game
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setDismissedAlonePrompt(true)}
+                className="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold text-sm transition"
+              >
+                Keep Waiting
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push("/")}
+                className="w-full py-2.5 rounded-xl text-rose-400 hover:bg-rose-500/10 font-semibold text-sm transition"
+              >
+                Exit Room
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Quick Rules Modal */}
+      {showRules && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+          <div className="w-full max-w-md max-h-[85vh] overflow-y-auto rounded-3xl bg-slate-900 border border-slate-700 p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-black text-amber-400 flex items-center gap-2">
+                <BookOpen className="w-5 h-5" />
+                Bluff — Quick Rules
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowRules(false)}
+                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300"
+                aria-label="Close rules"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
+              <p>
+                <strong className="text-slate-100">Objective:</strong> Be the
+                first player to empty your hand.
+              </p>
+              <p>
+                <strong className="text-slate-100">Your Turn (20s):</strong>{" "}
+                Select 1–4 cards face-down and declare a Rank (empty pile) or
+                claim they match the Target Rank. Or tap <strong>Pass</strong>.
+              </p>
+              <p>
+                <strong className="text-slate-100">Challenge (5s):</strong>{" "}
+                After a play, anyone else can tap{" "}
+                <strong className="text-rose-400">CALL BLUFF!</strong> First tap
+                locks in the challenge.
+              </p>
+              <p>
+                <strong className="text-slate-100">Reveal:</strong> If it was a{" "}
+                <strong>LIE</strong>, the active player picks up the entire
+                pile. If <strong>TRUE</strong>, the challenger picks it up.
+                {room.config.includeJokers && (
+                  <span className="text-purple-300">
+                    {" "}
+                    Jokers count as wild cards!
+                  </span>
+                )}
+              </p>
+              <p>
+                <strong className="text-slate-100">All Pass:</strong> If
+                everyone else passes in a row, the center pile is discarded and
+                the last player starts fresh.
+              </p>
+              <p>
+                <strong className="text-slate-100">Winning:</strong> Play your
+                last card(s) and survive the 5s Challenge Window (or survive a
+                false challenge).
+              </p>
+            </div>
+            {isLeader && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    setShowRules(false);
+                    await returnToLobby(roomCode, room);
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+                className="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm flex items-center justify-center gap-1.5 transition"
+              >
+                <RotateCcw className="w-4 h-4" />
+                Back to Lobby / New Game
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

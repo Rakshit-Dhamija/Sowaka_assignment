@@ -1,0 +1,165 @@
+"use client";
+
+import React, { useState } from "react";
+import { useRouter } from "next/navigation";
+import { LogOut, Plus, ArrowRight, Spade } from "lucide-react";
+import { useAuth } from "@/components/AuthProvider";
+import { createRoom } from "@/lib/roomService";
+
+export default function HomePage() {
+  const router = useRouter();
+  const { user, loading, configured, signInWithGoogle, signOut } = useAuth();
+  const [joinCode, setJoinCode] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleCreateRoom = async () => {
+    setError(null);
+    if (!user) {
+      router.push("/login?redirect=/");
+      return;
+    }
+    setCreating(true);
+    try {
+      const code = await createRoom(user);
+      router.push(`/room/${code}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create room.");
+      setCreating(false);
+    }
+  };
+
+  const handleJoinRoom = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = joinCode.trim().toUpperCase();
+    if (cleaned.length !== 6) {
+      setError("Please enter a valid 6-character room code.");
+      return;
+    }
+    setError(null);
+    if (!user) {
+      router.push(`/login?redirect=/room/${cleaned}`);
+      return;
+    }
+    router.push(`/room/${cleaned}`);
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-50 flex flex-col items-center justify-center px-5 py-10">
+      <div className="max-w-sm w-full space-y-8">
+        {/* Brand Header */}
+        <div className="text-center space-y-2">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-800 shadow-lg shadow-emerald-500/20 mb-2">
+            <Spade className="w-9 h-9 text-slate-950 fill-current" />
+          </div>
+          <h1 className="text-4xl font-black tracking-tight">BLUFF</h1>
+          <p className="text-sm text-slate-400">
+            Office-ready multiplayer card game. Join by link, code, or QR.
+          </p>
+        </div>
+
+        {/* Auth status bar */}
+        {!loading && user && (
+          <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-800">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {user.photoURL ? (
+                <img
+                  src={user.photoURL}
+                  alt={user.displayName || "User"}
+                  referrerPolicy="no-referrer"
+                  className="w-8 h-8 rounded-full border border-slate-700"
+                />
+              ) : (
+                <div className="w-8 h-8 rounded-full bg-emerald-600 flex items-center justify-center font-bold text-xs">
+                  {(user.displayName || "P").charAt(0).toUpperCase()}
+                </div>
+              )}
+              <span className="text-sm font-medium truncate">
+                {user.displayName || user.email}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={signOut}
+              className="p-1.5 text-slate-400 hover:text-slate-200 transition"
+              title="Sign out"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        {!configured && (
+          <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 text-xs text-amber-200">
+            Firebase environment variables are not set yet. Copy{" "}
+            <code className="font-mono bg-slate-900 px-1 rounded">
+              .env.example
+            </code>{" "}
+            to{" "}
+            <code className="font-mono bg-slate-900 px-1 rounded">
+              .env.local
+            </code>{" "}
+            to enable Google OAuth and Realtime Database.
+          </div>
+        )}
+
+        {/* Primary Actions */}
+        <div className="space-y-4">
+          <button
+            type="button"
+            disabled={loading || creating}
+            onClick={handleCreateRoom}
+            className="w-full py-4 px-5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] disabled:opacity-50 text-slate-950 font-black text-lg flex items-center justify-center gap-2 transition shadow-lg shadow-emerald-500/20"
+          >
+            <Plus className="w-5 h-5 stroke-[3]" />
+            {creating ? "Creating Room..." : "Create Room"}
+          </button>
+
+          <div className="relative flex items-center justify-center">
+            <div className="border-t border-slate-800 w-full" />
+            <span className="bg-slate-950 px-3 text-xs text-slate-500 uppercase tracking-wider">
+              or join
+            </span>
+            <div className="border-t border-slate-800 w-full" />
+          </div>
+
+          <form onSubmit={handleJoinRoom} className="space-y-3">
+            <input
+              type="text"
+              maxLength={6}
+              value={joinCode}
+              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+              placeholder="ENTER 6-CHAR CODE"
+              suppressHydrationWarning
+              className="w-full py-3.5 px-4 rounded-2xl bg-slate-900 border border-slate-800 focus:border-amber-400 focus:outline-none text-center font-mono text-xl font-bold tracking-[0.2em] placeholder:text-slate-600 placeholder:tracking-normal placeholder:text-sm uppercase"
+            />
+            <button
+              type="submit"
+              disabled={loading || joinCode.trim().length !== 6}
+              className="w-full py-3.5 px-5 rounded-2xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-100 font-bold text-base flex items-center justify-center gap-2 transition active:scale-[0.98]"
+            >
+              Join Room
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </form>
+
+          {!loading && !user && configured && (
+            <button
+              type="button"
+              onClick={() => signInWithGoogle()}
+              className="w-full py-2.5 text-xs text-slate-400 hover:text-slate-200 underline underline-offset-4"
+            >
+              Sign in with Google first
+            </button>
+          )}
+        </div>
+
+        {error && (
+          <p className="text-xs text-rose-400 text-center bg-rose-500/10 border border-rose-500/20 rounded-xl p-2.5">
+            {error}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}

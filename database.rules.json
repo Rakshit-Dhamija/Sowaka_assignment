@@ -1,0 +1,78 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$roomCode": {
+        ".read": "auth != null",
+        "meta": {
+          ".write": "auth != null && ((!data.exists() && newData.child('leaderUid').val() === auth.uid) || data.child('leaderUid').val() === auth.uid || (newData.child('leaderUid').val() === auth.uid && (!root.child('rooms').child($roomCode).child('players').child(data.child('leaderUid').val()).exists() || root.child('rooms').child($roomCode).child('players').child(data.child('leaderUid').val()).child('online').val() === false)))"
+        },
+        "config": {
+          ".write": "auth != null && (!root.child('rooms').child($roomCode).child('meta').exists() || root.child('rooms').child($roomCode).child('meta').child('leaderUid').val() === auth.uid)",
+          "maxParticipants": {
+            ".validate": "newData.isNumber() && newData.val() >= 3 && newData.val() <= 64"
+          },
+          "mode": {
+            ".validate": "newData.val() === 'classic' || newData.val() === 'tournament'"
+          },
+          "deckCount": {
+            ".validate": "newData.val() === 'auto' || (newData.isNumber() && newData.val() >= 1 && newData.val() <= 6)"
+          },
+          "includeJokers": {
+            ".validate": "newData.isBoolean()"
+          },
+          "turnDurationSec": {
+            ".validate": "newData.isNumber() && newData.val() >= 5 && newData.val() <= 120"
+          }
+        },
+        "players": {
+          "$uid": {
+            ".write": "auth != null && (auth.uid === $uid || root.child('rooms').child($roomCode).child('meta').child('leaderUid').val() === auth.uid)"
+          }
+        },
+        "spectators": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        },
+        "tournament": {
+          ".write": "auth != null"
+        },
+        "tables": {
+          "$tableId": {
+            "state": {
+              ".write": "auth != null"
+            },
+            "centerPile": {
+              ".write": "auth != null"
+            },
+            "challengeLock": {
+              ".write": "auth != null && (!data.exists() || data.child('challengerUid').val() === null || root.child('rooms').child($roomCode).child('meta').child('leaderUid').val() === auth.uid)"
+            },
+            "lastPlay": {
+              ".write": "auth != null"
+            },
+            "playerCardCounts": {
+              ".write": "auth != null"
+            },
+            "privateHands": {
+              ".read": false,
+              ".write": false,
+              "$uid": {
+                ".read": "auth != null && auth.uid === $uid",
+                ".write": "auth != null && (auth.uid === $uid || root.child('rooms').child($roomCode).child('meta').child('leaderUid').val() === auth.uid)"
+              }
+            }
+          }
+        },
+        "reactions": {
+          ".read": "auth != null",
+          "$reactionId": {
+            ".write": "auth != null && newData.child('uid').val() === auth.uid"
+          }
+        }
+      }
+    }
+  }
+}

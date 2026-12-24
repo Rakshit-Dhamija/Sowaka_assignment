@@ -1,0 +1,214 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { onValue, ref } from "firebase/database";
+import { Eye, Home, Users } from "lucide-react";
+import { db } from "@/lib/firebase";
+import { Card, RoomData } from "@/types/game";
+import { useAuth } from "@/components/AuthProvider";
+import {
+  attachPresence,
+  joinRoom,
+  transferLeadershipIfNeeded,
+} from "@/lib/roomService";
+import { LobbyView } from "@/components/LobbyView";
+import { GameTable } from "@/components/GameTable";
+
+export default function RoomPage() {
+  const params = useParams<{ code: string }>();
+  const router = useRouter();
+  const roomCode = (params.code || "").toUpperCase();
+  const { user, loading: authLoading } = useAuth();
+
+  const [room, setRoom] = useState<RoomData | null>(null);
+  const [myHand, setMyHand] = useState<Card[]>([]);
+  const [joinStatus, setJoinStatus] = useState<
+    "joining" | "ready" | "full" | "not_found" | "spectator"
+  >("joining");
+
+  // Protect route: redirect unauthenticated users to /login?redirect=/room/[code]
+  useEffect(() => {
+    if (!authLoading && !user) {
+      router.replace(`/login?redirect=/room/${roomCode}`);
+    }
+  }, [authLoading, user, roomCode, router]);
+
+  // Attempt to join the room once authenticated
+  useEffect(() => {
+    if (!user || !roomCode) return;
+    let cancelled = false;
+
+    const init = async () => {
+      const result = await joinRoom(roomCode, user, false);
+      if (cancelled) return;
+      if (result.status === "full") {
+        setJoinStatus("full");
+      } else if (result.status === "not_found") {
+        setJoinStatus("not_found");
+      } else if (result.status === "spectator") {
+        setJoinStatus("spectator");
+      } else {
+        setJoinStatus("ready");
+      }
+    };
+
+    init();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, roomCode]);
+
+  // Presence tracking via onDisconnect()
+  useEffect(() => {
+    if (!user || !roomCode) return;
+    if (joinStatus !== "ready" && joinStatus !== "spectator") return;
+    const isSpectator = joinStatus === "spectator";
+    return attachPresence(roomCode, user.uid, isSpectator);
+  }, [user, roomCode, joinStatus]);
+
+  // Subscribe to live room state
+  useEffect(() => {
+    if (!user || !roomCode) return;
+    const roomRef = ref(db, `rooms/${roomCode}`);
+    return onValue(roomRef, (snap) => {
+      if (!snap.exists()) {
+        setRoom(null);
+        return;
+      }
+      const data = snap.val() as RoomData;
+      setRoom(data);
+      transferLeadershipIfNeeded(roomCode, data, user.uid);
+    });
+  }, [user, roomCode]);
+
+  // Determine the user's active table (if playing)
+  const myPlayer = user ? room?.players?.[user.uid] : undefined;
+  const activeTableId =
+    myPlayer?.tableId ||
+    room?.tournament?.podIds?.[0] ||
+    (room?.tables ? Object.keys(room.tables)[0] : undefined);
+
+  // Subscribe privately to own hand only
+  useEffect(() => {
+    if (!user || !roomCode || !activeTableId) {
+      setMyHand([]);
+      return;
+    }
+    const handRef = ref(
+      db,
+      `rooms/${roomCode}/tables/${activeTableId}/privateHands/${user.uid}`
+    );
+    return onValue(handRef, (snap) => {
+      setMyHand(snap.exists() ? (snap.val() as Card[]) : []);
+    });
+  }, [user, roomCode, activeTableId]);
+
+  const handleJoinAsSpectator = async () => {
+    if (!user) return;
+    await joinRoom(roomCode, user, true);
+    setJoinStatus("spectator");
+  };
+
+  if (authLoading || !user || joinStatus === "joining") {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400 text-sm">
+        Entering room {roomCode}...
+      </div>
+    );
+  }
+
+  if (joinStatus === "not_found") {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-50 flex flex-col items-center justify-center px-5 text-center space-y-4">
+        <h1 className="text-2xl font-black">Room Not Found</h1>
+        <p className="text-sm text-slate-400">
+          No active room exists with code{" "}
+          <span className="font-mono text-amber-400">{roomCode}</span>.
+        </p>
+        <button
+          type="button"
+          onClick={() => router.push("/")}
+          className="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold text-sm flex items-center gap-2"
+        >
+          <Home className="w-4 h-4" /> Back Home
+        </button>
+      </div>
+    );
+  }
+
+  if (joinStatus === "full") {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-50 flex flex-col items-center justify-center px-5 text-center space-y-5">
+        <div className="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400">
+          <Users className="w-7 h-7" />
+        </div>
+        <div className="space-y-1">
+          <h1 className="text-2xl font-black">Room Full</h1>
+          <p className="text-sm text-slate-400">
+            Room <span className="font-mono text-amber-400">{roomCode}</span>{" "}
+            has reached its maximum player limit.
+          </p>
+        </div>
+        <div className="flex flex-col gap-2 w-full max-w-xs">
+          <button
+            type="button"
+            onClick={handleJoinAsSpectator}
+            className="w-full py-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm flex items-center justify-center gap-2"
+          >
+            <Eye className="w-4 h-4" /> Join as Spectator
+          </button>
+          <button
+            type="button"
+            onClick={() => router.push("/")}
+            className="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm"
+          >
+            Back Home
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!room) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400 text-sm">
+        Syncing room state...
+      </div>
+    );
+  }
+
+  const isSpectator =
+    joinStatus === "spectator" || Boolean(myPlayer?.eliminated);
+
+  if (room.meta.status === "lobby") {
+    return (
+      <LobbyView
+        room={room}
+        roomCode={roomCode}
+        currentUid={user.uid}
+        isSpectator={isSpectator}
+      />
+    );
+  }
+
+  const activeTable = activeTableId ? room.tables?.[activeTableId] : undefined;
+  if (!activeTable) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400 text-sm">
+        Preparing your table...
+      </div>
+    );
+  }
+
+  return (
+    <GameTable
+      room={room}
+      roomCode={roomCode}
+      table={activeTable}
+      myHand={myHand}
+      currentUser={user}
+      isSpectator={isSpectator}
+    />
+  );
+}
