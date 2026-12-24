@@ -304,7 +304,7 @@ export function GameTable({
     !dismissedAlonePrompt;
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-50 flex flex-col justify-between">
+    <div className="h-[100dvh] overflow-hidden bg-slate-950 text-slate-50 flex flex-col justify-between">
       {/* Sticky Top Bar */}
       <header className="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800">
         <div className="max-w-md mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
@@ -392,7 +392,7 @@ export function GameTable({
       </header>
 
       {/* Main Felt Table Area */}
-      <main className="flex-1 max-w-md w-full mx-auto px-4 py-4 flex flex-col items-center justify-between gap-4">
+      <main className="flex-1 min-h-0 max-w-md w-full mx-auto px-3 py-2 flex flex-col items-center justify-between gap-2 overflow-hidden">
         {/* Tournament Round & Table Badge */}
         {room.config.mode === "tournament" && room.tournament && (
           <div className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs">
@@ -409,16 +409,16 @@ export function GameTable({
         {/* Prominent Turn Banner */}
         {state.phase === "playing" && (
           <div
-            className={`w-full py-2.5 px-4 rounded-2xl text-center font-black tracking-wide transition-all ${
+            className={`w-full py-1.5 px-3 rounded-xl text-center font-black tracking-wide transition-all shrink-0 ${
               isMyTurn
-                ? "bg-emerald-500 text-slate-950 text-base shadow-lg shadow-emerald-500/30 animate-pulse"
-                : "bg-sky-500/15 border border-sky-400/40 text-sky-200 text-sm"
+                ? "bg-emerald-500 text-slate-950 text-sm shadow-lg shadow-emerald-500/30 animate-pulse"
+                : "bg-sky-500/15 border border-sky-400/40 text-sky-200 text-xs"
             }`}
           >
             {isMyTurn
               ? state.targetRank
                 ? `YOUR TURN — Play ${state.targetRank} or Pass`
-                : "YOUR TURN — Pick 1–4 Cards & Declare a Rank!"
+                : `YOUR TURN — Play 1–${maxCardsPerPlay} & Declare`
               : `${activePlayer?.displayName || "Player"}'s Turn`}
           </div>
         )}
@@ -502,7 +502,7 @@ export function GameTable({
         )}
 
         {/* Center Card Table */}
-        <div className="w-full flex-1 rounded-3xl bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-emerald-900/50 via-emerald-950/70 to-slate-900 border border-emerald-700/30 p-5 flex flex-col items-center justify-center gap-4 min-h-[240px]">
+        <div className="w-full flex-1 min-h-[120px] rounded-2xl bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-emerald-900/50 via-emerald-950/70 to-slate-900 border border-emerald-700/30 p-3 flex flex-col items-center justify-center gap-2">
           {/* Finished State */}
           {state.phase === "finished" && (
             <div className="text-center space-y-4">
@@ -670,7 +670,7 @@ export function GameTable({
 
       {/* Bottom Hand & Controls */}
       {!isSpectator && !state.winners?.includes(currentUser.uid) && (
-        <footer className="bg-slate-900/95 border-t border-slate-800 pb-4 pt-2">
+        <footer className="shrink-0 bg-slate-900/95 border-t border-slate-800 pb-3 pt-1.5">
           <div className="max-w-md mx-auto">
             {isMyTurn && !state.targetRank && (
               <div className="px-4 pb-2">

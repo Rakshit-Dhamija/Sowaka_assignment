@@ -22,7 +22,7 @@ export function PlayingCard({
   className = "",
 }: PlayingCardProps) {
   const sizeClasses = {
-    sm: "w-11 h-16 text-xs rounded-lg",
+    sm: "w-12 h-16 text-[11px] rounded-lg",
     md: "w-16 h-24 text-sm rounded-xl",
     lg: "w-20 h-28 text-base rounded-xl",
   }[size];
@@ -49,10 +49,10 @@ export function PlayingCard({
     <button
       type="button"
       onClick={onClick}
-      className={`${sizeClasses} relative bg-slate-50 border-2 shadow-lg flex flex-col justify-between p-1.5 select-none transition-all duration-150 ease-out active:scale-95 ${
+      className={`${sizeClasses} relative bg-white border-2 shadow-md flex flex-col justify-between p-1.5 select-none transition-all duration-150 ease-out active:scale-95 ${
         selected
-          ? "border-amber-400 -translate-y-4 shadow-amber-400/30 shadow-xl ring-2 ring-amber-400/60 z-20"
-          : "border-slate-300 hover:-translate-y-1"
+          ? "border-amber-400 -translate-y-2 shadow-amber-400/40 shadow-lg ring-2 ring-amber-400/70 z-20"
+          : "border-slate-300 hover:-translate-y-0.5 hover:border-slate-400"
       } ${onClick ? "cursor-pointer" : "cursor-default"} ${className}`}
     >
       <div

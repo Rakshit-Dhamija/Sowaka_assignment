@@ -192,6 +192,38 @@ export async function updateRoomConfig(
   await update(ref(db, `rooms/${roomCode.toUpperCase()}/config`), partial);
 }
 
+export async function switchSpectatorToPlayer(
+  roomCode: string,
+  user: User
+): Promise<boolean> {
+  const code = roomCode.toUpperCase();
+  const roomSnap = await get(ref(db, `rooms/${code}`));
+  if (!roomSnap.exists()) return false;
+  const room = roomSnap.val() as RoomData;
+  if (room.meta.status !== "lobby") return false;
+
+  const currentCount = Object.values(room.players || {}).filter(
+    (p) => p && p.uid && p.displayName
+  ).length;
+  if (currentCount >= room.config.maxParticipants) return false;
+
+  const now = Date.now();
+  await update(ref(db, `rooms/${code}`), {
+    [`spectators/${user.uid}`]: null,
+    [`players/${user.uid}`]: {
+      uid: user.uid,
+      displayName: user.displayName || "Player",
+      photoURL: user.photoURL || "",
+      email: user.email || "",
+      online: true,
+      joinedAt: now,
+      lastSeen: now,
+      isSpectator: false,
+    },
+  });
+  return true;
+}
+
 export async function leaveRoom(
   roomCode: string,
   room: RoomData,

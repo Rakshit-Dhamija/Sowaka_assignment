@@ -25,7 +25,13 @@ import {
   RoomData,
 } from "@/types/game";
 import { resolveDeckCount } from "@/lib/bluffEngine";
-import { leaveRoom, startGame, updateRoomConfig } from "@/lib/roomService";
+import {
+  leaveRoom,
+  startGame,
+  switchSpectatorToPlayer,
+  updateRoomConfig,
+} from "@/lib/roomService";
+import { useAuth } from "@/components/AuthProvider";
 
 interface LobbyViewProps {
   room: RoomData;
@@ -69,6 +75,7 @@ export function LobbyView({
   isSpectator,
 }: LobbyViewProps) {
   const router = useRouter();
+  const { user } = useAuth();
   const [copied, setCopied] = useState(false);
   const [starting, setStarting] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -92,7 +99,8 @@ export function LobbyView({
   const spectators = Object.entries(room.spectators || {})
     .filter(([, s]) => s && s.displayName)
     .map(([uid, s]) => ({ ...s, uid: s.uid || uid }));
-  const canStart = players.length >= MIN_PLAYERS_TO_START;
+  const onlinePlayers = players.filter((p) => p.online);
+  const canStart = onlinePlayers.length >= MIN_PLAYERS_TO_START;
 
   const inviteUrl =
     typeof window !== "undefined"
@@ -205,9 +213,20 @@ export function LobbyView({
 
         {/* Spectator Banner */}
         {isSpectator && (
-          <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-3 text-sm text-amber-200 text-center">
-            You joined as a <strong>Spectator</strong>. You&apos;ll be able to
-            watch live reveals and send reactions once the game begins.
+          <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-3 text-sm text-amber-200 text-center space-y-2.5">
+            <p>
+              You joined as a <strong>Spectator</strong>. You&apos;ll be able to
+              watch live reveals and send reactions once the game begins.
+            </p>
+            {user && players.length < room.config.maxParticipants && (
+              <button
+                type="button"
+                onClick={() => switchSpectatorToPlayer(roomCode, user)}
+                className="w-full py-2 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition active:scale-[0.98]"
+              >
+                Slot Available — Join as Player!
+              </button>
+            )}
           </div>
         )}
 
@@ -373,8 +392,8 @@ export function LobbyView({
               {starting
                 ? "Dealing Cards..."
                 : canStart
-                ? `Start Game (${players.length} Players)`
-                : `Waiting for Players (${players.length}/${MIN_PLAYERS_TO_START})`}
+                ? `Start Game (${onlinePlayers.length} Online)`
+                : `Need ${MIN_PLAYERS_TO_START} Online (${onlinePlayers.length}/${MIN_PLAYERS_TO_START})`}
             </button>
           </div>
         )}

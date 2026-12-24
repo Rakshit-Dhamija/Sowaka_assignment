@@ -179,7 +179,7 @@ export default function RoomPage() {
   }
 
   const isSpectator =
-    joinStatus === "spectator" || Boolean(myPlayer?.eliminated);
+    (!myPlayer && joinStatus === "spectator") || Boolean(myPlayer?.eliminated);
 
   if (room.meta.status === "lobby") {
     return (
