@@ -45,8 +45,12 @@ export default function RecentGamesPage() {
       const results = await Promise.all(
         recent.map(async (entry): Promise<LiveRoomStatus> => {
           try {
-            const snap = await get(ref(db, `rooms/${entry.code}`));
-            if (!snap.exists()) {
+            const [metaSnap, configSnap, playersSnap] = await Promise.all([
+              get(ref(db, `rooms/${entry.code}/meta`)),
+              get(ref(db, `rooms/${entry.code}/config`)),
+              get(ref(db, `rooms/${entry.code}/players`)),
+            ]);
+            if (!metaSnap.exists()) {
               return {
                 code: entry.code,
                 visitedAt: entry.visitedAt,
@@ -56,11 +60,17 @@ export default function RecentGamesPage() {
                 maxParticipants: 0,
               };
             }
-            const data = snap.val() as RoomData;
-            const onlineCount = Object.values(data.players || {}).filter(
+            const meta = metaSnap.val() as RoomData["meta"];
+            const config = (configSnap.exists() ? configSnap.val() : {}) as Partial<
+              RoomData["config"]
+            >;
+            const players = (playersSnap.exists()
+              ? playersSnap.val()
+              : {}) as NonNullable<RoomData["players"]>;
+            const onlineCount = Object.values(players).filter(
               (p) => p && p.uid && p.displayName && p.online
             ).length;
-            const metaStatus = data.meta?.status;
+            const metaStatus = meta?.status;
             const status: LiveRoomStatus["status"] =
               metaStatus === "lobby"
                 ? "lobby"
@@ -74,7 +84,7 @@ export default function RecentGamesPage() {
               exists: true,
               status,
               onlineCount,
-              maxParticipants: data.config?.maxParticipants ?? 12,
+              maxParticipants: config?.maxParticipants ?? 12,
             };
           } catch {
             return {

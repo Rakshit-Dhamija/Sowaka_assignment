@@ -30,7 +30,17 @@ function GoogleIcon() {
 
 function safeRedirectPath(raw: string | null): string {
   if (!raw) return "/";
-  if (!raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) {
+  let decoded = raw;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    return "/";
+  }
+  if (
+    /[\x00-\x1f\x7f\\]/.test(decoded) ||
+    !decoded.startsWith("/") ||
+    decoded.startsWith("//")
+  ) {
     return "/";
   }
   return raw;

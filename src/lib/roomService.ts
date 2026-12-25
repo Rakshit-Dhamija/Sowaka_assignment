@@ -223,15 +223,25 @@ export async function switchSpectatorToPlayer(
   user: User
 ): Promise<boolean> {
   const code = roomCode.toUpperCase();
-  const roomSnap = await get(ref(db, `rooms/${code}`));
-  if (!roomSnap.exists()) return false;
-  const room = roomSnap.val() as RoomData;
-  if (room.meta.status !== "lobby") return false;
+  const [metaSnap, configSnap, playersSnap] = await Promise.all([
+    get(ref(db, `rooms/${code}/meta`)),
+    get(ref(db, `rooms/${code}/config`)),
+    get(ref(db, `rooms/${code}/players`)),
+  ]);
+  if (!metaSnap.exists()) return false;
+  const meta = metaSnap.val() as RoomData["meta"];
+  if (meta.status !== "lobby") return false;
+  const config = (configSnap.exists()
+    ? configSnap.val()
+    : DEFAULT_ROOM_CONFIG) as RoomData["config"];
+  const players = (playersSnap.exists()
+    ? playersSnap.val()
+    : {}) as Record<string, PlayerProfile>;
 
-  const currentCount = Object.values(room.players || {}).filter(
+  const currentCount = Object.values(players).filter(
     (p) => p && p.uid && p.displayName && p.online && !p.isSpectator
   ).length;
-  if (currentCount >= room.config.maxParticipants) return false;
+  if (currentCount >= config.maxParticipants) return false;
 
   const now = Date.now();
   await update(ref(db, `rooms/${code}`), {
@@ -732,12 +742,18 @@ async function finishTable(
 
   await update(ref(db), updates);
 
-  // Check if entire tournament round is complete
-  const roomSnap = await get(ref(db, `rooms/${roomCode}`));
-  if (!roomSnap.exists()) return;
-  const room = roomSnap.val() as RoomData;
+  // Check if entire tournament round is complete using scoped public reads
+  const [configSnap, tournamentSnap] = await Promise.all([
+    get(ref(db, `rooms/${roomCode}/config`)),
+    get(ref(db, `rooms/${roomCode}/tournament`)),
+  ]);
+  if (!configSnap.exists()) return;
+  const config = configSnap.val() as RoomData["config"];
+  const tournament = tournamentSnap.exists()
+    ? (tournamentSnap.val() as NonNullable<RoomData["tournament"]>)
+    : null;
 
-  if (room.config.mode === "classic" || !room.tournament) {
+  if (config.mode === "classic" || !tournament) {
     await update(ref(db, `rooms/${roomCode}/meta`), {
       status: "finished",
       finalWinnerUid: winners[0] || null,
@@ -745,16 +761,21 @@ async function finishTable(
     return;
   }
 
-  const podIds = room.tournament.podIds || [];
-  const allFinished = podIds.every(
-    (pid) => room.tables?.[pid]?.state.phase === "finished"
+  const podIds = tournament.podIds || [];
+  const podStateSnaps = await Promise.all(
+    podIds.map((pid) => get(ref(db, `rooms/${roomCode}/tables/${pid}/state`)))
   );
+  const podStates = podStateSnaps
+    .filter((s) => s.exists())
+    .map((s) => s.val() as TableState);
+
+  const allFinished =
+    podStates.length === podIds.length &&
+    podStates.every((st) => st.phase === "finished");
 
   if (!allFinished) return;
 
-  const allAdvancing = podIds.flatMap(
-    (pid) => room.tables?.[pid]?.state.winners || []
-  );
+  const allAdvancing = podStates.flatMap((st) => st.winners || []);
 
   if (podIds.length === 1 || allAdvancing.length <= 1) {
     await update(ref(db, `rooms/${roomCode}`), {
@@ -768,7 +789,7 @@ async function finishTable(
   }
 
   // Regroup advancing players into the next tournament round!
-  const nextRound = (room.tournament.roundNumber || 1) + 1;
+  const nextRound = (tournament.roundNumber || 1) + 1;
   const nextPods = createTournamentPods(allAdvancing);
   const advanceCount = nextPods.length > 1 ? 2 : 1;
   const now = getServerNow();
@@ -780,8 +801,8 @@ async function finishTable(
     const newTableId = `r${nextRound}_p${podIndex}`;
     const { hands, centerPile, turnOrder: podTurnOrder } = dealCards(
       podUids,
-      room.config.deckCount,
-      room.config.includeJokers
+      config.deckCount,
+      config.includeJokers
     );
 
     const playerCardCounts: Record<string, number> = {};
@@ -802,7 +823,7 @@ async function finishTable(
         targetRank: null,
         consecutivePasses: 0,
         centerPileCount: centerPile.length,
-        turnExpiresAt: getTurnExpiresAt(room.config.turnDurationSec, now),
+        turnExpiresAt: getTurnExpiresAt(config.turnDurationSec, now),
         challengeExpiresAt: null,
         revealExpiresAt: null,
         winners: [],
