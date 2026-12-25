@@ -31,6 +31,7 @@ import {
   switchSpectatorToPlayer,
   updateRoomConfig,
 } from "@/lib/roomService";
+import { playStartGame, playToggle } from "@/lib/sounds";
 import { useAuth } from "@/components/AuthProvider";
 
 interface LobbyViewProps {
@@ -108,6 +109,7 @@ export function LobbyView({
       : `https://bluff.app/room/${roomCode}`;
 
   const handleCopy = async () => {
+    playToggle();
     try {
       if (navigator.clipboard && window.isSecureContext) {
         await navigator.clipboard.writeText(inviteUrl);
@@ -139,6 +141,7 @@ export function LobbyView({
     if (!isLeader || !canStart) return;
     setStarting(true);
     setError(null);
+    playStartGame();
     try {
       await startGame(roomCode, room);
     } catch (err) {
@@ -290,7 +293,10 @@ export function LobbyView({
                   <button
                     key={mode}
                     type="button"
-                    onClick={() => updateRoomConfig(roomCode, { mode })}
+                    onClick={() => {
+                      playToggle();
+                      updateRoomConfig(roomCode, { mode });
+                    }}
                     className={`py-2 px-3 rounded-xl text-xs font-semibold capitalize border transition ${
                       room.config.mode === mode
                         ? "bg-amber-400 text-slate-950 border-amber-400"
@@ -321,9 +327,10 @@ export function LobbyView({
                     <button
                       key={String(opt)}
                       type="button"
-                      onClick={() =>
-                        updateRoomConfig(roomCode, { deckCount: opt })
-                      }
+                      onClick={() => {
+                        playToggle();
+                        updateRoomConfig(roomCode, { deckCount: opt });
+                      }}
                       className={`py-1.5 rounded-lg text-[11px] font-bold uppercase border transition ${
                         room.config.deckCount === opt
                           ? "bg-emerald-500 text-slate-950 border-emerald-400"
@@ -357,9 +364,10 @@ export function LobbyView({
                   <button
                     key={t.id}
                     type="button"
-                    onClick={() =>
-                      updateRoomConfig(roomCode, { tableTheme: t.id })
-                    }
+                    onClick={() => {
+                      playToggle();
+                      updateRoomConfig(roomCode, { tableTheme: t.id });
+                    }}
                     className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border flex items-center justify-center gap-1 transition ${
                       (room.config.tableTheme ?? "emerald") === t.id
                         ? "bg-amber-400 text-slate-950 border-amber-400"
@@ -388,9 +396,10 @@ export function LobbyView({
                   <button
                     key={sec}
                     type="button"
-                    onClick={() =>
-                      updateRoomConfig(roomCode, { turnDurationSec: sec })
-                    }
+                    onClick={() => {
+                      playToggle();
+                      updateRoomConfig(roomCode, { turnDurationSec: sec });
+                    }}
                     className={`py-1.5 rounded-lg text-[11px] font-bold border transition ${
                       (room.config.turnDurationSec ?? 20) === sec
                         ? "bg-amber-400 text-slate-950 border-amber-400"
@@ -413,11 +422,12 @@ export function LobbyView({
                 type="button"
                 role="switch"
                 aria-checked={room.config.includeJokers}
-                onClick={() =>
+                onClick={() => {
+                  playToggle();
                   updateRoomConfig(roomCode, {
                     includeJokers: !room.config.includeJokers,
-                  })
-                }
+                  });
+                }}
                 className={`w-11 h-6 rounded-full transition relative ${
                   room.config.includeJokers ? "bg-purple-500" : "bg-slate-700"
                 }`}

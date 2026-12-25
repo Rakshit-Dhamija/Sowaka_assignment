@@ -42,6 +42,14 @@ import {
   returnToLobby,
   sendReaction,
 } from "@/lib/roomService";
+import {
+  playBluffCall,
+  playCardClick,
+  playCardSlide,
+  playHonest,
+  playLiar,
+  playPass,
+} from "@/lib/sounds";
 import { resolveDeckCount } from "@/lib/bluffEngine";
 import { PlayingCard } from "@/components/PlayingCard";
 import { CardHand } from "@/components/CardHand";
@@ -231,7 +239,26 @@ export function GameTable({
   const maxCardsPerPlay =
     resolveDeckCount(room.config.deckCount, state.turnOrder.length) * 4;
 
+  // Play distinct reveal sound when a bluff is resolved
+  const soundRevealRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (
+      state.phase !== "reveal" ||
+      !state.lastReveal ||
+      soundRevealRef.current === state.lastReveal.resolvedAt
+    ) {
+      return;
+    }
+    soundRevealRef.current = state.lastReveal.resolvedAt;
+    if (state.lastReveal.wasLie) {
+      playLiar(muted);
+    } else {
+      playHonest(muted);
+    }
+  }, [state.phase, state.lastReveal, muted]);
+
   const toggleCard = (cardId: string) => {
+    playCardClick(muted);
     setSelectedIds((prev) =>
       prev.includes(cardId)
         ? prev.filter((id) => id !== cardId)
@@ -244,7 +271,7 @@ export function GameTable({
   const handlePlay = async () => {
     if (!isMyTurn || selectedIds.length === 0 || busy) return;
     setBusy(true);
-    playTone(520, 0.08);
+    playCardSlide(muted);
     try {
       const selectedCards = myHand.filter((c) => selectedIds.includes(c.id));
       await playCards(
@@ -267,7 +294,7 @@ export function GameTable({
   const handlePass = async () => {
     if (!isMyTurn || !state.targetRank || busy) return;
     setBusy(true);
-    playTone(300, 0.07);
+    playPass(muted);
     try {
       await passTurn(roomCode, state.tableId, currentUser.uid);
     } finally {
@@ -278,7 +305,7 @@ export function GameTable({
   const handleCallBluff = async () => {
     if (!canCallBluff || busy) return;
     setBusy(true);
-    playTone(740, 0.14);
+    playBluffCall(muted);
     try {
       const won = await callBluff(
         roomCode,
