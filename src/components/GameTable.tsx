@@ -14,6 +14,8 @@ import {
   Trophy,
   Send,
   Eye,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import {
@@ -242,6 +244,7 @@ export function GameTable({
   const handlePlay = async () => {
     if (!isMyTurn || selectedIds.length === 0 || busy) return;
     setBusy(true);
+    playTone(520, 0.08);
     try {
       const selectedCards = myHand.filter((c) => selectedIds.includes(c.id));
       await playCards(
@@ -264,6 +267,7 @@ export function GameTable({
   const handlePass = async () => {
     if (!isMyTurn || !state.targetRank || busy) return;
     setBusy(true);
+    playTone(300, 0.07);
     try {
       await passTurn(roomCode, state.tableId, currentUser.uid);
     } finally {
@@ -274,6 +278,7 @@ export function GameTable({
   const handleCallBluff = async () => {
     if (!canCallBluff || busy) return;
     setBusy(true);
+    playTone(740, 0.14);
     try {
       const won = await callBluff(
         roomCode,
@@ -411,6 +416,19 @@ export function GameTable({
                 {state.centerPileCount}
               </p>
             </div>
+            <button
+              type="button"
+              onClick={() => setMuted((m) => !m)}
+              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
+              title={muted ? "Unmute sound" : "Mute sound"}
+              aria-label={muted ? "Unmute sound" : "Mute sound"}
+            >
+              {muted ? (
+                <VolumeX className="w-4 h-4 text-rose-400" />
+              ) : (
+                <Volume2 className="w-4 h-4 text-emerald-400" />
+              )}
+            </button>
             <button
               type="button"
               onClick={() => setShowRules(true)}
