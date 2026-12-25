@@ -221,9 +221,9 @@ export default function DemoPage() {
     stage === "bluff_play";
 
   return (
-    <div className="min-h-[100dvh] bg-slate-950 text-slate-50 flex flex-col justify-between">
+    <div className="min-h-[100dvh] felt-surface text-slate-50 flex flex-col justify-between">
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 bg-slate-900/95 border-b border-slate-800">
+      <header className="sticky top-0 z-30 bg-emerald-950/85 backdrop-blur border-b border-amber-300/20">
         <div className="max-w-md mx-auto px-4 py-2.5 flex items-center justify-between">
           <button
             type="button"
@@ -272,7 +272,7 @@ export default function DemoPage() {
         </div>
 
         {/* Center Felt Table */}
-        <div className="w-full flex-1 min-h-[190px] rounded-2xl bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-emerald-900/50 via-emerald-950/70 to-slate-900 border border-emerald-700/30 p-4 flex flex-col items-center justify-center gap-3 text-center">
+        <div className="w-full flex-1 min-h-[190px] rounded-[2rem] felt-surface border-2 gold-rim p-4 flex flex-col items-center justify-center gap-3 text-center">
           {(stage === "rank_pick" ||
             stage === "select_honest" ||
             stage === "play_honest" ||
@@ -407,7 +407,7 @@ export default function DemoPage() {
 
       {/* Bottom Hand & Controls */}
       {stage !== "done" && (
-        <footer className="shrink-0 bg-slate-900/95 border-t border-slate-800 pb-6 pt-2">
+        <footer className="shrink-0 bg-emerald-950/85 backdrop-blur border-t border-amber-300/20 pb-14 sm:pb-4 pt-2">
           <div className="max-w-md mx-auto">
             {stage === "rank_pick" && (
               <div className="px-4 pb-2 space-y-2">
