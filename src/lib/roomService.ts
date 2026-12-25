@@ -257,6 +257,7 @@ export async function transferLeadershipIfNeeded(
   room: RoomData,
   myUid: string
 ): Promise<void> {
+  if (room.spectators?.[myUid]) return;
   const leader = room.players?.[room.meta.leaderUid];
   if (leader && leader.online) return;
 

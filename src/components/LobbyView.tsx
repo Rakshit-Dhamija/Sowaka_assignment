@@ -250,12 +250,16 @@ export function LobbyView({
               </div>
               <input
                 type="range"
-                min={MIN_MAX_PARTICIPANTS}
+                min={Math.max(MIN_MAX_PARTICIPANTS, players.length)}
                 max={MAX_MAX_PARTICIPANTS}
-                value={room.config.maxParticipants}
+                value={Math.max(room.config.maxParticipants, players.length)}
                 onChange={(e) =>
                   updateRoomConfig(roomCode, {
-                    maxParticipants: Number(e.target.value),
+                    maxParticipants: Math.max(
+                      MIN_MAX_PARTICIPANTS,
+                      players.length,
+                      Number(e.target.value)
+                    ),
                   })
                 }
                 className="w-full accent-amber-400"
