@@ -82,26 +82,26 @@ export function GameTable({
   const [muted, setMuted] = useState(false);
   const [dismissedAlonePrompt, setDismissedAlonePrompt] = useState(false);
 
-  const playTone = (freq: number, duration = 0.08) => {
-    if (muted || typeof window === "undefined") return;
+  // Restore remembered mute setting
+  useEffect(() => {
+    if (typeof window === "undefined") return;
     try {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext })
-          .webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.frequency.value = freq;
-      gain.gain.value = 0.05;
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + duration);
+      setMuted(window.localStorage.getItem("bluff_sound_muted") === "1");
     } catch {
-      // Ignore audio autoplay blocks
+      // Ignore storage errors
     }
+  }, []);
+
+  const toggleMute = () => {
+    setMuted((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("bluff_sound_muted", next ? "1" : "0");
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
   };
   const [startCountdown, setStartCountdown] = useState(5);
 
@@ -445,7 +445,7 @@ export function GameTable({
             </div>
             <button
               type="button"
-              onClick={() => setMuted((m) => !m)}
+              onClick={toggleMute}
               className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
               title={muted ? "Unmute sound" : "Mute sound"}
               aria-label={muted ? "Unmute sound" : "Mute sound"}

@@ -43,8 +43,24 @@ export const DEFAULT_ROOM_CONFIG: RoomConfig = {
   turnDurationSec: 20,
 };
 
+let serverTimeOffsetMs = 0;
+if (typeof window !== "undefined") {
+  onValue(ref(db, ".info/serverTimeOffset"), (snap) => {
+    const val = snap.val();
+    if (typeof val === "number") {
+      serverTimeOffsetMs = val;
+    }
+  });
+}
+
 function getServerNow(): number {
-  return Date.now();
+  return Date.now() + serverTimeOffsetMs;
+}
+
+function getTurnExpiresAt(turnDurationSec?: number, now = getServerNow()): number | null {
+  const sec = turnDurationSec ?? 20;
+  if (sec <= 0) return null;
+  return now + sec * 1000;
 }
 
 export async function createRoom(user: User): Promise<string> {
@@ -315,7 +331,7 @@ export async function startGame(roomCode: string, room: RoomData): Promise<void>
         targetRank: null,
         consecutivePasses: 0,
         centerPileCount: centerPile.length,
-        turnExpiresAt: now + TURN_DURATION_MS,
+        turnExpiresAt: getTurnExpiresAt(room.config.turnDurationSec, now),
         challengeExpiresAt: null,
         revealExpiresAt: null,
         winners: [],
@@ -778,7 +794,7 @@ async function finishTable(
         targetRank: null,
         consecutivePasses: 0,
         centerPileCount: centerPile.length,
-        turnExpiresAt: now + TURN_DURATION_MS,
+        turnExpiresAt: getTurnExpiresAt(room.config.turnDurationSec, now),
         challengeExpiresAt: null,
         revealExpiresAt: null,
         winners: [],

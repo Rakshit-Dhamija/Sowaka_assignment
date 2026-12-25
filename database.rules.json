@@ -4,11 +4,12 @@
     ".write": false,
     "rooms": {
       "$roomCode": {
-        ".read": "auth != null",
         "meta": {
+          ".read": "auth != null",
           ".write": "auth != null && ((!data.exists() && newData.child('leaderUid').val() === auth.uid) || data.child('leaderUid').val() === auth.uid || (newData.child('leaderUid').val() === auth.uid && (!root.child('rooms').child($roomCode).child('players').child(data.child('leaderUid').val()).exists() || root.child('rooms').child($roomCode).child('players').child(data.child('leaderUid').val()).child('online').val() === false)))"
         },
         "config": {
+          ".read": "auth != null",
           ".write": "auth != null && (!root.child('rooms').child($roomCode).child('meta').exists() || root.child('rooms').child($roomCode).child('meta').child('leaderUid').val() === auth.uid)",
           "maxParticipants": {
             ".validate": "newData.isNumber() && newData.val() >= 3 && newData.val() <= 64"
@@ -30,33 +31,41 @@
           }
         },
         "players": {
+          ".read": "auth != null",
           "$uid": {
             ".write": "auth != null && (auth.uid === $uid || root.child('rooms').child($roomCode).child('meta').child('leaderUid').val() === auth.uid)"
           }
         },
         "spectators": {
+          ".read": "auth != null",
           "$uid": {
             ".write": "auth != null && auth.uid === $uid"
           }
         },
         "tournament": {
+          ".read": "auth != null",
           ".write": "auth != null"
         },
         "tables": {
           "$tableId": {
             "state": {
+              ".read": "auth != null",
               ".write": "auth != null"
             },
             "centerPile": {
+              ".read": "auth != null",
               ".write": "auth != null"
             },
             "challengeLock": {
+              ".read": "auth != null",
               ".write": "auth != null && (!data.exists() || data.child('challengerUid').val() === null || newData.child('challengerUid').val() === null || root.child('rooms').child($roomCode).child('meta').child('leaderUid').val() === auth.uid)"
             },
             "lastPlay": {
+              ".read": "auth != null",
               ".write": "auth != null"
             },
             "playerCardCounts": {
+              ".read": "auth != null",
               ".write": "auth != null"
             },
             "privateHands": {
