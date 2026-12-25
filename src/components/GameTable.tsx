@@ -68,6 +68,7 @@ export function GameTable({
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
   const [showRules, setShowRules] = useState(false);
+  const [showExitMenu, setShowExitMenu] = useState(false);
   const [dismissedAlonePrompt, setDismissedAlonePrompt] = useState(false);
   const [startCountdown, setStartCountdown] = useState(5);
 
@@ -357,6 +358,10 @@ export function GameTable({
             <button
               type="button"
               onClick={async () => {
+                if (isLeader) {
+                  setShowExitMenu(true);
+                  return;
+                }
                 try {
                   const basePath = isSpectator
                     ? `rooms/${roomCode.toUpperCase()}/spectators/${currentUser.uid}/online`
@@ -367,8 +372,8 @@ export function GameTable({
                 }
               }}
               className="p-2 rounded-xl bg-slate-800 hover:bg-rose-500/20 hover:text-rose-300 text-slate-400 transition"
-              title="Exit to home"
-              aria-label="Exit to home"
+              title={isLeader ? "Exit or Return to Lobby" : "Exit to home"}
+              aria-label={isLeader ? "Exit or Return to Lobby" : "Exit to home"}
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -427,7 +432,7 @@ export function GameTable({
         <div className="w-full flex gap-2 overflow-x-auto pb-1 no-scrollbar">
           {state.turnOrder.map((uid) => {
             const p = players[uid];
-            if (!p) return null;
+            if (!p || !p.online) return null;
             const count = table.playerCardCounts?.[uid] ?? 0;
             const isActive = state.activeTurnUid === uid;
             const won = winners.includes(uid);
@@ -483,6 +488,52 @@ export function GameTable({
             );
           })}
         </div>
+
+        {/* Online Spectators Pill */}
+        {(() => {
+          const fromSpectators = Object.entries(room.spectators || {})
+            .filter(([, s]) => s && s.online !== false)
+            .map(([uid, s]) => ({
+              uid: s.uid || uid,
+              displayName: s.displayName || "Spectator",
+            }));
+          const fromPlayersNotPlaying = Object.entries(room.players || {})
+            .filter(
+              ([uid, p]) =>
+                p &&
+                p.online &&
+                (!state.turnOrder.includes(uid) || winners.includes(uid)) &&
+                !fromSpectators.some((s) => s.uid === uid)
+            )
+            .map(([uid, p]) => ({
+              uid: p.uid || uid,
+              displayName: p.displayName || "Spectator",
+            }));
+          const onlineSpectators = [
+            ...fromSpectators,
+            ...fromPlayersNotPlaying,
+          ];
+          return (
+            <div className="w-full flex items-center justify-center gap-1.5 flex-wrap px-2 py-1 rounded-xl bg-slate-900/60 border border-slate-800/80 text-[11px] text-slate-400">
+              <Eye className="w-3.5 h-3.5 text-amber-400/80 shrink-0" />
+              <span className="font-semibold text-amber-300/90">
+                Spectators ({onlineSpectators.length})
+              </span>
+              {onlineSpectators.length === 0 ? (
+                <span className="text-slate-500">— None</span>
+              ) : (
+                onlineSpectators.map((s) => (
+                  <span
+                    key={s.uid}
+                    className="px-2 py-0.5 rounded-full bg-slate-800 text-slate-200"
+                  >
+                    {s.displayName.split(" ")[0]}
+                  </span>
+                ))
+              )}
+            </div>
+          );
+        })()}
 
         {/* Floating Emoji Reactions */}
         {recentReactions.length > 0 && (
@@ -670,7 +721,7 @@ export function GameTable({
 
       {/* Bottom Hand & Controls */}
       {!isSpectator && !state.winners?.includes(currentUser.uid) && (
-        <footer className="shrink-0 bg-slate-900/95 border-t border-slate-800 pb-3 pt-1.5">
+        <footer className="shrink-0 bg-slate-900/95 border-t border-slate-800 pb-14 sm:pb-3 pt-1.5">
           <div className="max-w-md mx-auto">
             {isMyTurn && !state.targetRank && (
               <div className="px-4 pb-2">
@@ -745,6 +796,63 @@ export function GameTable({
           <p className="text-sm text-slate-300">
             Cards are dealt. Game starts in {startCountdown}s...
           </p>
+        </div>
+      )}
+
+      {/* Leader Exit / Return to Lobby Modal */}
+      {showExitMenu && isLeader && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-xs rounded-3xl bg-slate-900 border border-slate-700 p-5 text-center space-y-3">
+            <h3 className="text-lg font-black text-amber-400">Leave Game?</h3>
+            <p className="text-xs text-slate-400">
+              Return everyone to the lobby for a new game, or exit the room.
+            </p>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  setShowExitMenu(false);
+                  await returnToLobby(roomCode, room);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+              className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-1.5 transition"
+            >
+              <RotateCcw className="w-4 h-4" />
+              Return to Lobby
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                setShowExitMenu(false);
+                try {
+                  await set(
+                    ref(
+                      db,
+                      `rooms/${roomCode.toUpperCase()}/players/${currentUser.uid}/online`
+                    ),
+                    false
+                  );
+                } finally {
+                  router.push("/");
+                }
+              }}
+              className="w-full py-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-bold text-sm flex items-center justify-center gap-1.5 transition"
+            >
+              <LogOut className="w-4 h-4" />
+              Exit Room
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowExitMenu(false)}
+              className="w-full py-2 text-xs text-slate-400 hover:text-slate-200 transition"
+            >
+              Cancel
+            </button>
+          </div>
         </div>
       )}
 
