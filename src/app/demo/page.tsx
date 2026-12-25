@@ -14,6 +14,15 @@ import {
 import { Card, DeclaredRank, STANDARD_RANKS } from "@/types/game";
 import { PlayingCard } from "@/components/PlayingCard";
 import { CardHand } from "@/components/CardHand";
+import {
+  playBluffCall,
+  playCardClick,
+  playCardSlide,
+  playHonest,
+  playLiar,
+  playPass,
+  playToggle,
+} from "@/lib/sounds";
 
 type Stage =
   | "rank_pick"
@@ -85,6 +94,7 @@ export default function DemoPage() {
     if (stage !== "select_honest" && stage !== "play_honest" && stage !== "bluff_select" && stage !== "bluff_play") {
       return;
     }
+    playCardClick();
     setSelectedIds((prev) => {
       const next = prev.includes(id)
         ? prev.filter((x) => x !== id)
@@ -99,12 +109,14 @@ export default function DemoPage() {
 
   const handlePickRank = (rank: DeclaredRank) => {
     if (stage !== "rank_pick") return;
+    playToggle();
     setDeclaredRank(rank);
     setStage("select_honest");
   };
 
   const handlePlay = () => {
     if (selectedIds.length === 0) return;
+    playCardSlide();
     const played = hand.filter((c) => selectedIds.includes(c.id));
     const remaining = hand.filter((c) => !selectedIds.includes(c.id));
     const rankToUse = targetRank ?? declaredRank;
@@ -138,6 +150,7 @@ export default function DemoPage() {
 
   const handlePass = () => {
     if (stage !== "must_pass") return;
+    playPass();
     setStage("bot_leo_play");
     setTimeout(() => {
       setLastPlayBy("Bot Leo");
@@ -148,12 +161,15 @@ export default function DemoPage() {
   };
 
   const handleCallBluff = () => {
+    playBluffCall();
     if (stage === "call_lie") {
       setStage("reveal_lie");
+      setTimeout(() => playLiar(), 180);
       return;
     }
     if (stage === "call_truth") {
       setStage("reveal_truth");
+      setTimeout(() => playHonest(), 180);
     }
   };
 
