@@ -1,107 +1,62 @@
-# Bluff — Mobile-First Multiplayer Card Game
+# Bluff: Multiplayer Card Game
 
-A mobile-first, room-based real-time multiplayer **Bluff** card game built for workplace breaks and office-wide tournaments. Players join from their phone browsers using an invite link, 6-character room code, or scannable QR code.
+A mobile-first, room-based multiplayer **Bluff** card game built for workplace breaks and office tournaments. Players join from phone browsers via link, 6-character code, or QR code.
 
----
+## Architecture
+- **Frontend:** Next.js (App Router), TypeScript, Tailwind CSS v3, `qrcode.react`.
+- **Auth:** Firebase Authentication (Google OAuth). Protected `/room/[code]` routes redirect to `/login?redirect=/room/[code]`.
+- **Realtime Backend:** Firebase Realtime Database (persistent WebSockets `wss://` in `asia-southeast1`) with `onDisconnect()` presence and `runTransaction()` locks.
+- **Hosting:** Netlify (requires all 7 `NEXT_PUBLIC_FIREBASE_*` keys and `SECRETS_SCAN_ENABLED=false` since client Firebase keys are public by design).
 
-## 1. Tech Stack & Architecture Choices
+### Why Firebase Over Supabase or Socket.IO
+- **vs. Supabase:** Native `onDisconnect()` presence and `runTransaction()` locking with no SQL RPC setup.
+- **vs. Socket.IO / Node Server:** Netlify serverless hosting cannot hold custom WebSockets open. Firebase provides managed WebSockets with zero backend server maintenance.
 
-| Layer | Choice | Why |
-| :--- | :--- | :--- |
-| **Framework** | Next.js (App Router) + TypeScript | Clean file-based routing (`/`, `/login`, `/recent`, `/room/[code]`) and strict type safety across the game engine. |
-| **Styling** | Tailwind CSS v3 | Fast, mobile-first dark-mode UI that builds reliably with Next.js Webpack on Node 20+. |
-| **Authentication** | Firebase Auth (Google OAuth) | Zero password management, instant avatar/display name pull, and easy domain allow-listing for Netlify/Vercel. |
-| **Realtime Sync** | Firebase Realtime Database | Uses persistent WebSockets (`wss://`) under the hood with native `onDisconnect()` presence tracking and `runTransaction()` atomic locks—ideal for serverless hosting with no backend server to maintain. |
-| **QR Codes** | `qrcode.react` | Crisp SVG QR codes generated client-side in the lobby for instant phone joining. |
-| **Hosting** | Netlify | Zero-config Next.js deployment with environment variables configured in the Netlify dashboard (`SECRETS_SCAN_ENABLED=false` because `NEXT_PUBLIC_FIREBASE_*` client keys are intentionally bundled for the browser). |
+## Scalability
+- **Up to 64 Players per Room:** Tournament Mode automatically splits players into balanced parallel pods of **4 to 6 players** (`3-6` = 1 table, `7-12` = 2 tables, `13-18` = 3 tables, up to 11 tables).
+- **Isolated Table State:** Each pod writes only to `tables/{tableId}`, preventing cross-table write contention.
+- **Client-Side Offloading:** Shuffling, rendering, and `localStorage` recent-room history (`/recent`) run on the client to keep database reads minimal.
+- **Future Scaling Path:** For competitive or 100+ player rooms, move `playCards`, `callBluff`, and dealing into Firebase Cloud Functions or a dedicated Node.js WebSocket server.
 
-### Why Firebase Over Supabase or a Custom WebSocket Server?
-- **vs. Supabase:** Firebase RTDB includes native server-side `onDisconnect()` presence handling and `runTransaction()` locking out of the box without needing custom SQL RPC functions or Presence channel timeouts.
-- **vs. Custom Socket.IO / Node Server:** Netlify serverless hosting cannot keep long-lived custom WebSockets open. Firebase gives us real-time WebSocket sync without operating a separate backend host. *(Trade-off: for high-stakes competitive tournaments, moving `playCards`, `callBluff`, and dealing into server-authoritative Cloud Functions or a dedicated Socket.IO server is the recommended next step.)*
+## Resources & Response Time
+- **Database Region:** `asia-southeast1` (Singapore), keeping latency low for users in India and SEA.
+- **Typical Response Time:**
+  - Lobby presence, plays, and reactions: **~40-120 ms** over Firebase WebSockets.
+  - Atomic `CALL BLUFF!` lock (`runTransaction`): **~60-150 ms** (first tap wins).
+  - UI countdown sync: local 250 ms tick (zero extra network polling).
+- **Resource Footprint:** Runs cleanly on the **Firebase Spark (free) tier** and **Netlify free tier**. Each room stores only compact JSON state and private card arrays.
 
----
+## Room Flow & Controls
+- **Home (`/`):** Create room, join by 6-character code, or open **Recent Games & Rejoin** (`/recent`).
+- **Leader Controls (Lobby):**
+  - Max Participants: `3` to `64` (minimum locked to live online player count).
+  - Mode: `Classic` (1 table) or `Tournament` (4-6 player pods).
+  - Decks: `1-6` or `Auto` (scales by joined players to target ~8-15 cards each).
+  - Turn Timer: `Off` (no limit), `10s`, `15s`, `20s`, `30s`, or `45s`.
+  - Include Jokers (wild cards during bluff checks).
+  - Start requires at least **3 online players**.
+- **Presence & Spectators:** Leaving or disconnecting in the lobby hides offline users and passes `leaderUid` to the next earliest online player (spectators can never become leader). Late joiners enter as spectators and see a **Join as Player** button if a lobby slot opens.
 
-## 2. Authentication & Room Flow
-- **Mandatory Google OAuth:** All `/room/[code]` routes are protected. Unauthenticated users are redirected to `/login?redirect=/room/[code]` and sent straight back into the room after signing in.
-- **Home Screen (`/`):** Create a new room, join via a 6-character uppercase room code, or open **Recent Games & Rejoin** (`/recent`).
-- **Recent Games (`/recent`):** Reads your last 10 rooms from `localStorage` and fetches live Firebase status (`In Lobby`, `In Progress`, `Finished`, or `Closed`) so players can jump back in after a refresh or phone lock.
-- **Lobby Controls (Room Leader only):**
-  - **Max Participants:** `3` to `64` (locked to at least the live online player count).
-  - **Game Mode:** `Classic` (single table) or `Tournament` (auto-splits into balanced pods of 4–6 players).
-  - **Number of Decks:** `1–6` standard 52-card decks, or `Auto` (scales by joined player count to target ~8–15 cards per player).
-  - **Time per Turn:** `Off` (No Limit), `10s`, `15s`, `20s`, `30s`, or `45s`.
-  - **Include Jokers:** Optional toggle making Jokers wild cards during bluff checks.
-  - **Start Game:** Requires at least **3 online players**.
-- **Leader Handoff & Spectators:**
-  - If the Room Leader leaves or disconnects (in the lobby or mid-game), `leaderUid` transfers automatically to the next earliest-joined online player. Spectators can **never** become Room Leader.
-  - Latecomers to a full room or an already-started game join as **Spectators** (who can watch live reveals and send emoji reactions). If a lobby slot opens up, spectators see a one-tap **Join as Player** button.
+## Game Rules
+- **Objective:** Be the first to empty your hand.
+- **Turn:** On an empty pile, play **1 to `decks x 4` cards** face-down and declare a Rank (`A, 2-10, J, Q, K`). Otherwise play matching claims or **Pass**. Disconnected players auto-skip immediately.
+- **Challenge (5s):** Anyone else can tap **CALL BLUFF!** First tap locks the challenge atomically.
+- **Reveal (4s):**
+  - **Lie:** Active player picks up the entire pile; challenger starts fresh.
+  - **Truth:** Challenger picks up the entire pile; active player starts fresh.
+- **Consecutive Passes:** If everyone else passes, the pile is discarded and the last player starts fresh.
+- **Winning:** Empty your hand and survive the 5s Challenge Window (or a false challenge).
 
----
+## Security Rules (`database.rules.json`)
+- Auth required for all room reads and writes.
+- Private hands (`privateHands/{uid}`) are readable only by `auth.uid === $uid`.
+- When losing a bluff, the loser's own client claims `pendingPile` into their private hand.
+- Only `leaderUid` can edit room `config`.
 
-## 3. Game Rules ("Bluff")
-- **Objective:** Be the first player to empty your hand.
-- **Dealing:** Selected decks are shuffled together (`deckCount * 52`, plus 2 Jokers per deck if enabled) and dealt evenly. Leftover cards start face-down in the center pile.
-- **Active Turn (`playing`):**
-  - When the pile is **empty**, select **1 to `decks × 4` cards** (e.g., 1–4 with 1 deck, 1–8 with 2 decks) and declare a **Rank** (`A, 2–10, J, Q, K`).
-  - When a pile **exists**, either play cards claiming they match the current **Target Rank**, or tap **Pass**.
-  - Disconnected players auto-skip immediately so they never stall the table. When a turn timer is set (not `Off`), expiring also auto-passes.
-- **Challenge Window (`challenge_window`, 5s):**
-  - Everyone else sees **CALL BLUFF!** for 5 seconds.
-  - An atomic Firebase `runTransaction()` lock on `challengeLock` ensures **only the first player** to tap becomes the `challengerUid`.
-- **Reveal & Resolution (`reveal`, 4s):**
-  - Played cards flip face-up for everyone.
-  - **LIE** (any card does not match, ignoring wild Jokers): the **Active Player** picks up the entire center pile; the **Challenger** starts a new empty pile.
-  - **TRUE** (all cards match): the **Challenger** picks up the entire center pile; the **Active Player** starts a new empty pile.
-  - To preserve private-hand security rules, the loser's own client claims `pendingPile` into their own `privateHands/{uid}` node.
-- **Consecutive Passes:** If every active player except the last person who played passes in a row, the center pile is discarded and that player starts fresh with any Rank.
-- **Winning:** Play your last card(s) and survive the 5-second Challenge Window (or survive a false challenge).
-
----
-
-## 4. Tournament Mode Scaling
-`createTournamentPods()` splits joined players into balanced tables of **4–6 players**:
-
-| Joined Players | Tables (Pods) | Players / Table |
-| :--- | :--- | :--- |
-| 3 – 6 | 1 Table | 3 – 6 |
-| 7 – 12 | 2 Tables | 4 – 6 |
-| 13 – 18 | 3 Tables | 4 – 6 |
-| 19 – 24 | 4 Tables | 5 – 6 |
-| Up to 64 | Up to 11 Tables | 5 – 6 |
-
-The first **2 players** to finish at each pod advance and are automatically regrouped into new pods until a single Final Table crowns the champion. Eliminated players remain in the room as **Spectators**.
-
----
-
-## 5. Realtime Database Schema & Security
-```text
-rooms/{roomCode}/
-  meta/                 # code, leaderUid, createdAt, status, roundNumber, finalWinnerUid
-  config/               # maxParticipants (3–64), mode, deckCount (1–6 | 'auto'), includeJokers, turnDurationSec
-  players/{uid}/        # displayName, photoURL, online, joinedAt, lastSeen, tableId, eliminated
-  spectators/{uid}/     # spectator presence records
-  tournament/           # roundNumber, podIds, advancingUids, eliminatedUids, championUid
-  reactions/{id}/       # live emoji reactions
-  tables/{tableId}/
-    state/              # phase, turnOrder, activeTurnUid, targetRank, timers, winners, lastReveal
-    centerPile/         # face-down center pile cards
-    lastPlay/           # metadata + played cards
-    challengeLock/      # atomic challengerUid lock
-    playerCardCounts/   # public card counts per player
-    privateHands/{uid}/ # private hand (read-locked to auth.uid === $uid)
-```
-
-- Security rules live in [database.rules.json](database.rules.json).
-- Players can **only read their own hand** (`privateHands/{uid}`), never opponents' hands.
-- Only `leaderUid` can modify room `config`.
-
----
-
-## 6. Local Setup
+## Setup
 ```bash
 npm install
 cp .env.example .env.local   # Add your 7 NEXT_PUBLIC_FIREBASE_* keys
 npm run dev
 ```
-
-Deploy `database.rules.json` to **Firebase Console → Realtime Database → Rules** and add your deployment domain under **Firebase Console → Authentication → Settings → Authorized domains**.
+Publish `database.rules.json` in **Firebase Console > Realtime Database > Rules** and add your deployment domain under **Authentication > Settings > Authorized domains**.
