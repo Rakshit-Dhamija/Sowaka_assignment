@@ -161,7 +161,7 @@ export function LobbyView({
     >
       <div className="max-w-md mx-auto px-4 pt-5 space-y-5">
         {/* Room Code & Share Card */}
-        <div className="rounded-3xl bg-emerald-950/70 backdrop-blur border gold-rim p-5 text-center space-y-4">
+        <div className="rounded-3xl bg-black/35 backdrop-blur border gold-rim p-5 text-center space-y-4">
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span className="uppercase tracking-wider font-semibold">
               Room Lobby
@@ -185,7 +185,17 @@ export function LobbyView({
 
           <div>
             <p className="text-xs text-slate-400 mb-1">Room Code</p>
-            <div className="text-4xl font-black tracking-[0.22em] text-amber-400 font-mono">
+            <div
+              className={`text-4xl font-black tracking-[0.22em] font-mono ${
+                room.config.tableTheme === "navy"
+                  ? "text-sky-300"
+                  : room.config.tableTheme === "crimson"
+                  ? "text-rose-300"
+                  : room.config.tableTheme === "emerald"
+                  ? "text-emerald-300"
+                  : "text-amber-300"
+              }`}
+            >
               {roomCode}
             </div>
           </div>
