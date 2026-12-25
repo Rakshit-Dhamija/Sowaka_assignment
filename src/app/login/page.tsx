@@ -2,8 +2,9 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ShieldCheck, Spade, Sparkles, Users, Zap } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
+import { Waiting } from "@/components/Page";
+import { Wordmark } from "@/components/Wordmark";
 
 function GoogleIcon() {
   return (
@@ -73,91 +74,71 @@ function LoginContent() {
   };
 
   return (
-    <div className="min-h-[100dvh] felt-surface text-slate-50 flex flex-col items-center justify-center px-5 py-10 relative overflow-hidden">
-      {/* Subtle Emerald Table Glow */}
-      <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[520px] h-[520px] rounded-full bg-emerald-500/10 blur-3xl" />
+    <main className="scene landing">
+      <div className="landing-lamp" aria-hidden="true" />
+      <div className="landing-table !top-[62%]" aria-hidden="true" />
 
-      <div className="relative z-10 max-w-sm w-full rounded-3xl bg-emerald-950/75 border gold-rim backdrop-blur p-7 text-center space-y-6 shadow-2xl">
-        {/* Brand Header */}
-        <div className="space-y-3">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-700 text-slate-950 shadow-lg shadow-emerald-500/25 mx-auto">
-            <Spade className="w-9 h-9 fill-current" />
-          </div>
-          <div className="space-y-1">
-            <h1 className="text-3xl font-black tracking-tight">BLUFF</h1>
-            <p className="text-sm text-slate-400">
-              Fast, mobile-first multiplayer card game for office breaks.
-            </p>
-          </div>
-        </div>
+      <div className="mx-auto flex min-h-[100dvh] max-w-md flex-col px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))]">
+        <button
+          type="button"
+          onClick={() => router.push("/")}
+          className="self-start pb-[.17em] text-6xl leading-[.8] tracking-[-.035em]"
+          aria-label="Bluff, back to the start"
+        >
+          <Wordmark />
+        </button>
 
-        {/* Highlight Chips */}
-        <div className="grid grid-cols-3 gap-2 text-[10px] font-semibold text-slate-300">
-          <div className="rounded-xl bg-slate-800/70 border border-slate-700/60 py-2 px-1 flex flex-col items-center gap-1">
-            <Zap className="w-3.5 h-3.5 text-amber-400" />
-            <span>Live Sync</span>
-          </div>
-          <div className="rounded-xl bg-slate-800/70 border border-slate-700/60 py-2 px-1 flex flex-col items-center gap-1">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Private Hand</span>
-          </div>
-          <div className="rounded-xl bg-slate-800/70 border border-slate-700/60 py-2 px-1 flex flex-col items-center gap-1">
-            <Users className="w-3.5 h-3.5 text-sky-400" />
-            <span>Up to 64</span>
-          </div>
-        </div>
-
-        {!configured && (
-          <p className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl p-3">
-            Firebase keys missing. Add them to <code>.env.local</code> first.
+        <div className="my-auto py-10">
+          <h1 className="font-display text-[clamp(2.6rem,11vw,3.6rem)] font-medium leading-[1.02]">
+            Take a seat
+          </h1>
+          <p className="mt-3 max-w-[40ch] text-bone">
+            Sign in so the table knows who is lying. Only your Google name and
+            picture are shown to the others.
           </p>
-        )}
 
-        {/* Primary Action */}
-        <div className="space-y-2.5">
-          <button
-            type="button"
-            disabled={loading || signingIn || !configured}
-            onClick={handleSignIn}
-            className="w-full py-3.5 px-4 rounded-2xl bg-white hover:bg-slate-100 disabled:opacity-50 text-slate-900 font-bold text-sm flex items-center justify-center gap-3 transition active:scale-[0.98] shadow-lg"
-          >
-            <GoogleIcon />
-            <span>{signingIn ? "Signing in..." : "Continue with Google"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => router.push("/demo")}
-            className="w-full py-3 px-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/15 text-amber-300 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98]"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            Try Interactive Tutorial (No Login)
-          </button>
+          <div className="mt-8 grid gap-3">
+            {!configured && (
+              <p className="notice">
+                Sign-in is off until the Firebase keys are in{" "}
+                <code>.env.local</code>.
+              </p>
+            )}
+            {error && (
+              <p className="notice notice-problem" role="alert">
+                {error}
+              </p>
+            )}
+            <button
+              type="button"
+              disabled={loading || signingIn || !configured}
+              onClick={handleSignIn}
+              className="plate plate-ivory min-h-14 w-full text-lg"
+            >
+              <GoogleIcon />
+              {signingIn ? "Signing in" : "Continue with Google"}
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push("/demo")}
+              className="plate plate-quiet w-full"
+            >
+              Try the tutorial first
+            </button>
+          </div>
         </div>
 
-        {error && (
-          <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-xl p-2.5">
-            {error}
-          </p>
-        )}
-
-        <p className="text-[11px] text-slate-500">
-          Your Google name &amp; avatar are only used to identify you at the table.
+        <p className="text-center text-sm text-bone">
+          Three to 64 players, live on every phone.
         </p>
       </div>
-    </div>
+    </main>
   );
 }
 
 export default function LoginPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400 text-sm">
-          Loading...
-        </div>
-      }
-    >
+    <Suspense fallback={<Waiting>One moment</Waiting>}>
       <LoginContent />
     </Suspense>
   );

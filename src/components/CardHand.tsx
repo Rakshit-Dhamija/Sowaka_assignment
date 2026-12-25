@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Card, MAX_CARDS_PER_PLAY } from "@/types/game";
-import { PlayingCard } from "@/components/PlayingCard";
+import { CardFace, cardName } from "@/components/art/CardArt";
 
 interface CardHandProps {
   cards: Card[];
@@ -10,7 +10,12 @@ interface CardHandProps {
   onToggleCard: (cardId: string) => void;
   disabled?: boolean;
   maxSelectable?: number;
+  /** Cards the tutorial is pointing at. */
+  hintedIds?: string[];
 }
+
+/** More than this and the cards may need a second row, where a fan looks wrong. */
+const MAX_IN_FAN = 10;
 
 export function CardHand({
   cards,
@@ -18,31 +23,42 @@ export function CardHand({
   onToggleCard,
   disabled = false,
   maxSelectable = MAX_CARDS_PER_PLAY,
+  hintedIds = [],
 }: CardHandProps) {
   if (cards.length === 0) {
-    return (
-      <div className="h-28 flex items-center justify-center text-slate-400 text-sm">
-        No cards left!
-      </div>
-    );
+    return <p className="hand hand-empty">No cards left.</p>;
   }
 
+  const middle = (cards.length - 1) / 2;
+  const fanned = cards.length <= MAX_IN_FAN;
   return (
-    <div className="w-full max-h-56 overflow-y-auto py-2 px-3 no-scrollbar">
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        {cards.map((card) => {
-          const isSelected = selectedIds.includes(card.id);
+    <div className="hand" role="group" aria-label="Your cards">
+      <div
+        className="hand-cards"
+        style={
+          { "--gaps": Math.max(1, cards.length - 1) } as React.CSSProperties
+        }
+      >
+        {cards.map((card, i) => {
+          const selected = selectedIds.includes(card.id);
           const canSelect =
-            !disabled &&
-            (isSelected || selectedIds.length < maxSelectable);
+            !disabled && (selected || selectedIds.length < maxSelectable);
           return (
-            <div key={card.id} className="transition-transform">
-              <PlayingCard
-                card={card}
-                selected={isSelected}
-                onClick={canSelect ? () => onToggleCard(card.id) : undefined}
-                size="sm"
-              />
+            <div key={card.id} className="hand-slot">
+              <button
+                type="button"
+                className="hand-card"
+                aria-label={cardName(card)}
+                aria-pressed={selected}
+                data-hint={hintedIds.includes(card.id) && !selected}
+                disabled={!canSelect}
+                onClick={() => onToggleCard(card.id)}
+                style={
+                  { "--lean": fanned ? i - middle : 0 } as React.CSSProperties
+                }
+              >
+                <CardFace card={card} bold />
+              </button>
             </div>
           );
         })}

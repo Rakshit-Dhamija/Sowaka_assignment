@@ -1,0 +1,1120 @@
+/* The table: the one screen everything else exists for. */
+
+.game {
+  position: fixed;
+  inset: 0;
+  overflow: clip;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
+  grid-template-areas: "bar" "stage" "hand" "controls";
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: radial-gradient(
+    90% 70% at 50% 34%,
+    #241416,
+    #100a0b 62%,
+    #080506
+  );
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  animation: fade-in 0.32s ease-out;
+}
+.game::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  background: url("/grain.png");
+  opacity: 0.05;
+  mix-blend-mode: screen;
+}
+
+.game-bar {
+  grid-area: bar;
+  position: relative;
+  z-index: 21;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px 0;
+}
+.game-bar-side {
+  display: flex;
+  flex: 1 0 auto;
+}
+.game-bar-side:last-child {
+  justify-content: flex-end;
+}
+.game-bar-words {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.85rem;
+  line-height: 1.25;
+  text-align: center;
+  text-overflow: ellipsis;
+  color: var(--bar-ink, #cdbfa9);
+}
+
+/* ---- the felt ---- */
+
+.stage {
+  /* How big things are, and where, as shares of this box. */
+  --dial: min(60cqw, 50cqh, 300px);
+  --mid: 47%;
+  --mask: 52px;
+  --seat-x: 41cqw;
+  --seat-y: 31cqh;
+  --seat-mid: calc(var(--mask) * 0.5 + 6px + var(--seat-y));
+  grid-area: stage;
+  position: relative;
+  min-height: 0;
+  container-type: size;
+}
+.stage[data-crowd="true"] {
+  --mask: 44px;
+}
+/* Someone sits right at the top, so the dial keeps clear of them. */
+.stage[data-middle="true"] {
+  --dial: min(60cqw, 44cqh, 300px);
+  --mid: 50%;
+}
+/* Ensure bold, readable numerals without thin Bodoni hairlines */
+.pile-count strong,
+.countdown-number {
+  font-family: theme("fontFamily.sans") !important;
+  font-weight: 800 !important;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.felt {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: min(max(142cqw, 540px), 1080px);
+  height: min(118cqh, 620px);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    48% 48% at 50% 46%,
+    var(--felt) 0%,
+    color-mix(in oklab, var(--felt), var(--felt-deep) 45%) 58%,
+    var(--felt-deep) 100%
+  );
+  box-shadow:
+    inset 0 0 0 2px #0008,
+    inset 0 10px 60px 8px #000a,
+    0 0 0 3px #7a5a31,
+    0 0 0 5px #2b150f,
+    0 0 0 22px #371c14,
+    0 0 0 24px #150a08,
+    0 50px 90px 30px #000c;
+}
+.felt::after {
+  content: "";
+  position: absolute;
+  inset: 4.5%;
+  border: 1px solid #c39a55;
+  border-radius: 50%;
+  opacity: 0.2;
+}
+.lamp {
+  position: absolute;
+  left: 50%;
+  top: var(--mid);
+  width: 130vmax;
+  height: 92vmax;
+  transform: translate(-50%, -52%);
+  background: radial-gradient(
+    closest-side,
+    #ffd49a24,
+    #ffb7660d 42%,
+    transparent 70%
+  );
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+/* ---- the dial: which rank is being claimed ---- */
+
+.dial {
+  position: absolute;
+  left: 50%;
+  top: var(--mid);
+  width: var(--dial);
+  height: var(--dial);
+  overflow: visible;
+  transform: translate(-50%, -50%);
+  transition: opacity 0.25s;
+}
+.dial[data-dimmed="true"] {
+  opacity: 0.22;
+}
+.dial-band {
+  fill: none;
+  stroke: #0000003d;
+  stroke-width: 30;
+}
+.dial-rim {
+  fill: none;
+  stroke: #c39a55;
+  stroke-width: 0.8;
+  opacity: 0.55;
+}
+.dial-tick {
+  stroke: #c39a55;
+  stroke-width: 0.9;
+  opacity: 0.6;
+}
+.dial-pointer {
+  fill: #c39a55;
+}
+.dial-ring {
+  transition: transform 0.6s cubic-bezier(0.3, 1.45, 0.5, 1);
+}
+.dial-rank {
+  font-family: "Bodoni Moda Variable", Didot, serif;
+  font-size: 15px;
+  font-weight: 600;
+  font-variation-settings: "opsz" 11;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: #d8bd8c;
+  opacity: 0.62;
+  transition:
+    font-size 0.35s,
+    fill 0.35s,
+    opacity 0.35s;
+}
+.dial-rank[data-on="true"] {
+  font-size: 27px;
+  font-weight: 800;
+  fill: #fff6e4;
+  opacity: 1;
+}
+
+/* ---- the pile ---- */
+
+.pile-card {
+  --w: calc(var(--dial) * 0.25);
+  position: absolute;
+  left: calc(50% - var(--w) / 2);
+  top: calc(var(--mid) - var(--w) * 0.7);
+  width: var(--w);
+  border-radius: 6.4% / 4.6%;
+  box-shadow:
+    0 1px 0 #cdbfa5,
+    0 3px 9px #0009;
+  transform: translate(calc(var(--x) * var(--w)), calc(var(--y) * var(--w)))
+    rotate(var(--turn));
+  transition: transform 0.35s ease-out;
+  animation: pile-land 0.38s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+}
+@keyframes pile-land {
+  from {
+    opacity: 0;
+    transform: translateY(var(--from)) rotate(-80deg) scale(1.25);
+  }
+}
+.pile-count {
+  position: absolute;
+  z-index: 2;
+  left: 8px;
+  top: calc(var(--mid) + 20cqh);
+  transform: translateY(-50%);
+  width: 54px;
+  text-align: center;
+  line-height: 1;
+  color: #ecdcc0;
+  text-shadow: 0 1px 4px #000;
+}
+.pile-count strong {
+  display: block;
+  font-family: "Bodoni Moda Variable", Didot, serif;
+  font-size: 1.75rem;
+  font-weight: 600;
+}
+.pile-count span {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.15;
+  opacity: 0.75;
+}
+
+/* ---- seats ---- */
+
+.seat {
+  position: absolute;
+  z-index: 3;
+  left: calc(50% + var(--cos) * var(--seat-x));
+  top: calc(var(--seat-mid) + var(--sin) * var(--seat-y));
+  width: 84px;
+  margin-left: -42px;
+  margin-top: calc(var(--mask) / -2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  transition:
+    left 0.35s ease-out,
+    top 0.35s ease-out;
+}
+.seat::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -34px;
+  width: 150px;
+  height: 150px;
+  background: radial-gradient(closest-side, #ffd49a4d, transparent);
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.seat[data-active="true"]::before {
+  opacity: 1;
+}
+.seat-mask {
+  position: relative;
+  flex: none;
+  width: var(--mask);
+  height: var(--mask);
+  filter: drop-shadow(0 6px 8px #000b);
+}
+.seat-mask > svg:not(.clock) {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.seat[data-out="true"] .seat-mask > svg:not(.clock) {
+  opacity: 0.4;
+  filter: grayscale(1);
+}
+.seat-name {
+  max-width: 100%;
+  margin-top: 6px;
+  overflow: hidden;
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 4px #000;
+  white-space: nowrap;
+}
+.seat[data-active="true"] .seat-name {
+  color: #f2cf92;
+}
+.seat-count {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-shadow: 0 1px 4px #000;
+}
+.seat-count[data-low="true"] {
+  color: #ff8d98;
+}
+.tiny-card {
+  width: 10px;
+  height: 14px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  opacity: 0.85;
+}
+.seat-badge {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  color: #20140f;
+  background: linear-gradient(#d3ab67, #a37b3d);
+}
+
+/* The rank buttons need the room, so everyone moves up out of their way. */
+@media (max-width: 759px) {
+  .stage[data-dimmed="true"] {
+    --seat-y: 8cqh;
+  }
+  .stage[data-dimmed="true"][data-crowd="true"] {
+    --seat-y: 0px;
+  }
+  .stage[data-dimmed="true"][data-crowd="true"] .seat {
+    left: calc(50% + var(--across) * var(--seat-x));
+    width: 62px;
+    margin-left: -31px;
+  }
+}
+
+/* More people than fit round the rim: a row you can push along. */
+.seat-row {
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 auto;
+  display: flex;
+  justify-content: safe center;
+  gap: 2px;
+  padding: 10px 12px 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.seat-row::-webkit-scrollbar {
+  display: none;
+}
+.seat-row .seat.seat {
+  position: relative;
+  left: auto;
+  top: auto;
+  flex: none;
+  width: 70px;
+  margin: 0;
+  transition: none;
+}
+
+/* The ring round whoever is up. It empties as their time runs out. */
+.clock {
+  position: absolute;
+  inset: -9px;
+  width: calc(100% + 18px);
+  height: calc(100% + 18px);
+  transform: rotate(-90deg);
+}
+.clock circle {
+  fill: none;
+  stroke-width: 3.5;
+}
+.clock-track {
+  stroke: #ffffff1c;
+}
+.clock-time {
+  stroke: #e7b768;
+  stroke-dasharray: 1;
+  transition: stroke-dashoffset 0.25s linear;
+}
+
+/* ---- words ---- */
+
+.caption {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: 14px;
+  width: min(100% - 24px, 34rem);
+  transform: translateX(-50%);
+  text-align: center;
+  text-shadow:
+    0 1px 3px #000c,
+    0 0 22px #000a;
+  pointer-events: none;
+}
+.caption > div {
+  animation: rise-in 0.22s ease-out;
+}
+.caption-by {
+  overflow: hidden;
+  font-size: 0.88rem;
+  line-height: 1.3;
+  color: #cdbfa9;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.caption-title {
+  font-family: "Bodoni Moda Variable", Didot, serif;
+  font-variation-settings: "opsz" 28;
+  font-size: 1.65rem;
+  font-weight: 500;
+  line-height: 1.12;
+}
+.caption-text {
+  margin-top: 3px;
+  font-size: 0.92rem;
+  line-height: 1.3;
+  color: #dccfba;
+  text-wrap: balance;
+}
+
+.time-bar {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: 0;
+  width: min(72%, 420px);
+  height: 3px;
+  overflow: hidden;
+  transform: translateX(-50%);
+  background: #ffffff1f;
+}
+.time-bar span {
+  display: block;
+  height: 100%;
+  background: #e7b768;
+  transform-origin: 0 50%;
+  transition:
+    transform 0.25s linear,
+    background-color 0.25s;
+}
+.time-bar[data-low="true"] span {
+  background: #e0354f;
+}
+
+/* ---- naming a rank ---- */
+
+.namer {
+  position: absolute;
+  z-index: 8;
+  left: 50%;
+  top: 54%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  width: min(100% - 20px, 392px);
+  animation: fade-in 0.2s ease-out;
+}
+.namer-rank {
+  position: relative;
+  width: calc((100% - 30px) / 7);
+  height: clamp(34px, 11cqh, 44px);
+  padding-bottom: 5px;
+  border: 1px solid #d8b06a66;
+  border-radius: 3px;
+  background: #1a0a0ed9;
+  color: #f3ead9;
+  font-family: "Bodoni Moda Variable", Didot, serif;
+  font-variation-settings: "opsz" 14;
+  font-size: 1.35rem;
+  font-weight: 600;
+  line-height: 1;
+  touch-action: manipulation;
+  transition:
+    background 0.12s,
+    border-color 0.12s;
+}
+.namer-rank:hover {
+  border-color: #e9c37c;
+}
+.namer-rank:active {
+  background: #3a141c;
+}
+.namer-rank[aria-checked="true"] {
+  border-color: #f0cf90;
+  background: linear-gradient(#e0b768, #b98a40);
+  color: #221006;
+}
+.namer-rank[data-hint="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border: 3px solid #f0c069;
+  border-radius: 4px;
+  animation: hint 1.3s ease-in-out infinite;
+}
+.namer-held {
+  position: absolute;
+  inset: auto 0 5px;
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+}
+.namer-held i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #e0b768;
+}
+.namer-rank[aria-checked="true"] .namer-held i {
+  background: #4a2508;
+}
+
+/* ---- your side ---- */
+
+.hand {
+  --w: 74px;
+  --least: 27px;
+  grid-area: hand;
+  position: relative;
+  z-index: 10;
+  max-height: min(40dvh, 100dvh - 380px);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  container-type: inline-size;
+  scrollbar-width: none;
+}
+.hand::-webkit-scrollbar {
+  display: none;
+}
+/*
+ * Each card gets a slot narrower than itself, so the next one covers it down to
+ * the corner. When even the narrowest slots no longer fit, they wrap.
+ */
+.hand-cards {
+  --step: clamp(
+    var(--least),
+    (100cqw - 28px - var(--w)) / var(--gaps),
+    var(--w) * 0.74
+  );
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 0 12px;
+  padding: 20px calc(var(--w) - var(--step)) calc(var(--w) * 0.72) 0;
+}
+.hand-slot {
+  width: var(--step);
+  height: calc(var(--w) * 0.76);
+}
+.hand-card {
+  position: relative;
+  display: block;
+  width: var(--w);
+  aspect-ratio: 5 / 7;
+  border-radius: 6.4% / 4.6%;
+  box-shadow: -2px 1px 9px -1px #0009;
+  transform: translateY(calc(var(--lean) * var(--lean) * 1px))
+    rotate(calc(var(--lean) * 1.6deg));
+  touch-action: manipulation;
+  transition:
+    translate 0.16s,
+    box-shadow 0.16s;
+}
+.hand-card:disabled {
+  cursor: default;
+}
+.hand-card[aria-pressed="true"] {
+  translate: 0 -15px;
+  box-shadow:
+    0 0 0 2.5px #e2b261,
+    0 12px 26px -4px #000c;
+}
+.hand-card[data-hint="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border: 3px solid #f0c069;
+  border-radius: 7.5% / 5.4%;
+  animation: hint 1.3s ease-in-out infinite;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .hand-card:hover:not(:disabled, [aria-pressed="true"]) {
+    translate: 0 -8px;
+  }
+}
+.hand-empty {
+  padding: 28px 16px;
+  text-align: center;
+  color: #a3948b;
+}
+
+.controls {
+  grid-area: controls;
+  position: relative;
+  z-index: 20;
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  max-width: 480px;
+  min-height: 70px;
+  margin: 0 auto;
+  padding: 6px 10px 10px;
+}
+.controls .plate {
+  flex: 1;
+  min-width: 0;
+  min-height: 54px;
+  padding-inline: 0.7rem;
+  font-size: 1.02rem;
+}
+.controls .plate-small {
+  flex: 0 0 112px;
+}
+.controls-words {
+  align-self: center;
+  width: 100%;
+  text-align: center;
+  font-size: 0.95rem;
+  color: #a3948b;
+}
+
+/* ---- reactions ---- */
+
+.reaction-bar {
+  grid-area: hand / hand / controls / controls;
+  position: relative;
+  z-index: 20;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 10px 12px 14px;
+}
+.reaction-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.reaction-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 50px;
+  border-radius: 3px;
+  background: #ffffff0a;
+  box-shadow: inset 0 0 0 1px #ffffff14;
+  font-size: 0.92rem;
+  touch-action: manipulation;
+  transition: background-color 0.15s;
+}
+.reaction-option:hover {
+  background: #ffffff14;
+}
+.reaction-option:active {
+  background: #ffffff24;
+}
+.bubbles {
+  position: absolute;
+  z-index: 6;
+  right: 10px;
+  bottom: 104px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+.stage[data-dimmed="true"] .bubbles {
+  bottom: 14px;
+}
+.bubble {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px 5px 8px;
+  border-radius: 13px;
+  color: #2a1518;
+  background: #f3ead9;
+  box-shadow: 0 10px 26px -6px #000;
+  font-family: "Bodoni Moda Variable", Didot, serif;
+  font-variation-settings: "opsz" 28;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  animation: bubble-in 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.bubble small {
+  font-family: "DM Sans Variable", system-ui, sans-serif;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #6d5a4a;
+}
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.5);
+  }
+}
+
+/* ---- the reveal ---- */
+
+.reveal {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  overflow: clip;
+}
+.reveal-dark {
+  position: absolute;
+  inset: 0;
+  background: #050203eb;
+  animation: fade-in 0.25s ease-out;
+}
+.reveal-lamp {
+  position: absolute;
+  inset: -20%;
+  background: radial-gradient(
+    44vmax 34vmax at 50% 50%,
+    #ffd59d38,
+    #ffb35f12 55%,
+    transparent 76%
+  );
+  animation: lamp-close 0.9s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.reveal-flash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  animation: flash 0.85s ease-out var(--verdict);
+}
+.reveal-flash[data-lie="true"] {
+  background: radial-gradient(
+    circle at 50% 52%,
+    #ff3352d9,
+    #a3102ba6 45%,
+    #3d0510a0
+  );
+}
+.reveal-flash[data-lie="false"] {
+  background: radial-gradient(
+    circle at 50% 52%,
+    #fff1cfd9,
+    #c39a558c 45%,
+    #2b1d0c80
+  );
+}
+.reveal-body {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 3.2vh, 34px);
+  padding: 20px 18px;
+}
+.reveal-faceoff {
+  display: flex;
+  justify-content: center;
+  gap: clamp(20px, 8vw, 150px);
+}
+.reveal-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 118px;
+  max-width: 45vw;
+  text-align: center;
+  animation: from-left 0.4s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+}
+.reveal-side:last-child {
+  animation-name: from-right;
+}
+.reveal-mask {
+  width: clamp(58px, 11vh, 112px);
+  filter: drop-shadow(0 10px 16px #000);
+}
+.reveal-says {
+  margin-top: 8px;
+  font-family: "Bodoni Moda Variable", Didot, serif;
+  font-variation-settings: "opsz" 28;
+  font-size: clamp(1.25rem, 3.4vh, 2.1rem);
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.15;
+}
+.reveal-call {
+  color: #ff7a8b;
+}
+.reveal-who {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.92rem;
+  color: #cdbfa9;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reveal-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  perspective: 1100px;
+}
+.reveal-card {
+  width: var(--w);
+  aspect-ratio: 5 / 7;
+  animation: card-up 0.4s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+}
+.reveal-flip {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform: rotateY(180deg);
+  transform-style: preserve-3d;
+  animation: turn-over 0.36s ease-in-out backwards;
+}
+.reveal-verdict {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.reveal-word {
+  font-family: "Bodoni Moda Variable", Didot, serif;
+  font-size: clamp(4.6rem, min(25vw, 19vh), 13rem);
+  font-weight: 700;
+  font-style: italic;
+  line-height: 0.88;
+  letter-spacing: -0.03em;
+  text-shadow: 0 8px 40px #000;
+  animation: slam 0.2s cubic-bezier(0.6, 0, 1, 0.6) calc(var(--verdict) - 0.14s)
+    backwards;
+}
+.reveal-word[data-lie="true"] {
+  color: #f2425c;
+}
+.reveal-word[data-lie="false"] {
+  color: #f1d08f;
+}
+.reveal-outcome {
+  /* Clear of the tails of the two italic f's, which grow with the word. */
+  margin-top: max(16px, min(25vw, 19vh) * 0.24);
+  animation: rise-in 0.3s ease-out calc(var(--verdict) + 0.3s) backwards;
+}
+@keyframes lamp-close {
+  from {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+@keyframes flash {
+  0% {
+    opacity: 0;
+  }
+  6% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-90px);
+  }
+}
+@keyframes from-right {
+  from {
+    opacity: 0;
+    transform: translateX(90px);
+  }
+}
+@keyframes card-up {
+  from {
+    opacity: 0;
+    transform: translateY(-120px) rotate(-14deg) scale(0.6);
+  }
+}
+@keyframes turn-over {
+  from {
+    transform: rotateY(0deg);
+  }
+}
+@keyframes slam {
+  from {
+    opacity: 0;
+    transform: scale(3.4);
+  }
+}
+
+/* ---- the count before the first turn ---- */
+
+.countdown {
+  position: absolute;
+  inset: 0;
+  z-index: 34;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  background: #0b0607eb;
+}
+.countdown-number {
+  font-family: "Bodoni Moda Variable", Didot, serif;
+  font-size: clamp(8rem, 40vw, 15rem);
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1;
+  color: #f1d08f;
+  animation: slam 0.25s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+/* ---- results ---- */
+
+.results {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(70% 46% at 50% 0%, #ffd09233, transparent 75%), #0f0909fa;
+  animation: fade-in 0.5s ease-out;
+}
+.results-inner {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: max(2.4rem, calc(env(safe-area-inset-top) + 1.5rem)) 1.25rem 2rem;
+}
+.results-winner {
+  --size: clamp(104px, 19vh, 168px);
+  position: relative;
+  width: var(--size);
+  aspect-ratio: 1;
+  /* The rays reach out this far. */
+  margin-block: calc(var(--size) * 0.36);
+  animation: winner-in 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) 0.1s backwards;
+}
+.rays {
+  position: absolute;
+  inset: -36%;
+  width: 172%;
+  height: 172%;
+  stroke: #c39a55;
+  stroke-width: 0.9;
+  animation: rays 90s linear infinite;
+}
+.results-actions {
+  border-top: 1px solid #44363ab3;
+  padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+  background: #140e0f;
+}
+@keyframes winner-in {
+  from {
+    opacity: 0;
+    transform: translateY(30px) scale(0.6);
+  }
+}
+@keyframes rays {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---- larger screens ---- */
+
+@media (min-width: 760px) and (min-height: 560px) {
+  .stage {
+    --dial: min(44cqw, 52cqh, 340px);
+    --mask: 74px;
+    --mid: 45%;
+    --seat-x: 40cqw;
+    --seat-y: 33cqh;
+  }
+  .stage[data-middle="true"] {
+    --dial: min(44cqw, 44cqh, 340px);
+    --mid: 50%;
+  }
+  .stage[data-crowd="true"] {
+    --mask: 62px;
+  }
+  /* Ensure bold, readable numerals without thin Bodoni hairlines */
+.pile-count strong,
+.countdown-number {
+  font-family: theme("fontFamily.sans") !important;
+  font-weight: 800 !important;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.felt {
+    top: 54%;
+    width: min(96cqw, 1180px);
+    height: 104cqh;
+  }
+  .seat {
+    width: 130px;
+    margin-left: -65px;
+  }
+  .seat-row .seat.seat {
+    width: 96px;
+  }
+  .seat-name {
+    font-size: 0.95rem;
+  }
+  .pile-count {
+    left: calc(50% + var(--dial) * 0.58);
+    top: var(--mid);
+    width: auto;
+    text-align: left;
+  }
+  .pile-count strong {
+    font-size: 2.6rem;
+  }
+  .pile-count span {
+    font-size: 14px;
+  }
+  .namer {
+    gap: 7px;
+    width: 468px;
+  }
+  .namer-rank {
+    width: calc((100% - 42px) / 7);
+    height: clamp(40px, 11cqh, 54px);
+    padding-bottom: 7px;
+    font-size: 1.6rem;
+  }
+  .caption-title {
+    font-size: 2.2rem;
+  }
+  .caption-text {
+    margin-top: 6px;
+    font-size: 1.05rem;
+  }
+  .hand {
+    --w: 104px;
+    --least: 38px;
+    width: 100%;
+    max-width: 960px;
+    margin: 0 auto;
+  }
+  .bubbles {
+    bottom: 14px;
+  }
+  .controls {
+    padding-bottom: 20px;
+  }
+  .reveal-cards {
+    gap: 18px;
+  }
+}
+
+/* ---- a phone on its side ---- */
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .game {
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-areas: "bar bar" "stage hand" "stage controls";
+  }
+  .stage {
+    --dial: min(50cqw, 52cqh);
+    --mask: 38px;
+  }
+  .hand {
+    align-self: end;
+    max-height: 100%;
+  }
+  .caption-title {
+    font-size: 1.35rem;
+  }
+  .reaction-bar {
+    align-self: center;
+  }
+  .reveal-body {
+    display: grid;
+    grid-template: auto auto / auto auto;
+    gap: 10px 34px;
+    place-content: center;
+    place-items: center;
+  }
+  .reveal-verdict {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  .reveal-word {
+    font-size: 5.4rem;
+  }
+}

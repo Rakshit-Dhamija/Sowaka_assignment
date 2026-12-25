@@ -3,10 +3,10 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { get, ref } from "firebase/database";
-import { ArrowLeft, ArrowRight, Clock, Users } from "lucide-react";
 import { db } from "@/lib/firebase";
 import { RoomData } from "@/types/game";
 import { useAuth } from "@/components/AuthProvider";
+import { Page } from "@/components/Page";
 import { getRecentRooms } from "@/lib/recentRooms";
 
 interface LiveRoomStatus {
@@ -17,6 +17,13 @@ interface LiveRoomStatus {
   onlineCount: number;
   maxParticipants: number;
 }
+
+const STATUS_WORDS: Record<LiveRoomStatus["status"], [string, string]> = {
+  lobby: ["In the lobby", "text-gold"],
+  playing: ["Playing now", "text-verdigris"],
+  finished: ["Finished", "text-bone"],
+  missing: ["Closed", "text-smoke"],
+};
 
 export default function RecentGamesPage() {
   const router = useRouter();
@@ -61,12 +68,12 @@ export default function RecentGamesPage() {
               };
             }
             const meta = metaSnap.val() as RoomData["meta"];
-            const config = (configSnap.exists() ? configSnap.val() : {}) as Partial<
-              RoomData["config"]
-            >;
-            const players = (playersSnap.exists()
-              ? playersSnap.val()
-              : {}) as NonNullable<RoomData["players"]>;
+            const config = (
+              configSnap.exists() ? configSnap.val() : {}
+            ) as Partial<RoomData["config"]>;
+            const players = (
+              playersSnap.exists() ? playersSnap.val() : {}
+            ) as NonNullable<RoomData["players"]>;
             const onlineCount = Object.values(players).filter(
               (p) => p && p.uid && p.displayName && p.online
             ).length;
@@ -75,8 +82,8 @@ export default function RecentGamesPage() {
               metaStatus === "lobby"
                 ? "lobby"
                 : metaStatus === "finished"
-                ? "finished"
-                : "playing";
+                  ? "finished"
+                  : "playing";
 
             return {
               code: entry.code,
@@ -112,94 +119,55 @@ export default function RecentGamesPage() {
   }, [authLoading, user, router]);
 
   return (
-    <div className="min-h-screen felt-surface text-slate-50 px-5 py-8">
-      <div className="max-w-sm mx-auto space-y-6">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => router.push("/")}
-            className="p-2 rounded-xl bg-emerald-950/80 border border-amber-300/25 hover:bg-emerald-900/80 transition"
-            aria-label="Back home"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-          <div>
-            <h1 className="text-xl font-black text-amber-300">Recent Games</h1>
-            <p className="text-xs text-emerald-100/70">
-              Jump back into an active lobby or match
-            </p>
-          </div>
+    <Page title="Recent games" intro="Go back to a room you were in.">
+      {loading || authLoading ? (
+        <p className="font-display text-2xl italic text-bone" role="status">
+          Looking for your rooms
+        </p>
+      ) : rooms.length === 0 ? (
+        <div className="border-y border-seam/60 py-8">
+          <p className="font-display text-2xl">Nothing here yet</p>
+          <p className="mt-1 text-bone">
+            Rooms you create or join are kept on this device.
+          </p>
         </div>
-
-        {loading || authLoading ? (
-          <div className="text-center text-sm text-slate-400 py-10">
-            Checking recent rooms...
-          </div>
-        ) : rooms.length === 0 ? (
-          <div className="rounded-2xl bg-slate-900 border border-slate-800 p-6 text-center space-y-2">
-            <Clock className="w-8 h-8 text-slate-600 mx-auto" />
-            <p className="text-sm font-semibold text-slate-300">
-              No recent games yet
-            </p>
-            <p className="text-xs text-slate-500">
-              Rooms you create or join will appear here for quick rejoin.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {rooms.map((r) => (
-              <div
+      ) : (
+        <ul className="divide-y divide-seam/60 border-y border-seam/60">
+          {rooms.map((r) => {
+            const [words, colour] = STATUS_WORDS[r.status];
+            return (
+              <li
                 key={r.code}
-                className="rounded-2xl bg-slate-900 border border-slate-800 p-4 flex items-center justify-between gap-3"
+                className="flex min-h-20 items-center justify-between gap-4 py-3"
               >
-                <div className="space-y-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-lg font-black text-amber-400 tracking-wider">
-                      {r.code}
-                    </span>
-                    <span
-                      className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
-                        r.status === "lobby"
-                          ? "bg-amber-500/15 text-amber-300"
-                          : r.status === "playing"
-                          ? "bg-emerald-500/15 text-emerald-300"
-                          : r.status === "finished"
-                          ? "bg-sky-500/15 text-sky-300"
-                          : "bg-slate-800 text-slate-500"
-                      }`}
-                    >
-                      {r.status === "lobby"
-                        ? "In Lobby"
-                        : r.status === "playing"
-                        ? "In Progress"
-                        : r.status === "finished"
-                        ? "Finished"
-                        : "Closed"}
-                    </span>
-                  </div>
-                  {r.exists && (
-                    <p className="text-xs text-slate-400 flex items-center gap-1">
-                      <Users className="w-3.5 h-3.5" />
-                      {r.onlineCount} online · max {r.maxParticipants}
-                    </p>
-                  )}
+                <div className="min-w-0">
+                  <p
+                    className={`font-display text-3xl font-medium leading-none tracking-[.08em] ${
+                      r.exists ? "" : "text-smoke"
+                    }`}
+                  >
+                    {r.code}
+                  </p>
+                  <p className="numerals mt-1.5 text-sm text-bone">
+                    <span className={colour}>{words}</span>
+                    {r.exists &&
+                      `, ${r.onlineCount} of ${r.maxParticipants} here`}
+                  </p>
                 </div>
-
                 {r.exists && (
                   <button
                     type="button"
                     onClick={() => router.push(`/room/${r.code}`)}
-                    className="shrink-0 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center gap-1 transition active:scale-95"
+                    className="plate plate-quiet shrink-0"
                   >
-                    Rejoin
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    Go back in
                   </button>
                 )}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Page>
   );
 }

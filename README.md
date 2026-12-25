@@ -20,21 +20,21 @@ flowchart LR
 flowchart LR
     L["Lobby (QR / Code / Theme)"] --> D["Deal to Online Players"]
     D --> T["Play 1 to decks x 4 or Pass"]
-    T --> C["5s CALL BLUFF! (atomic lock)"]
+    T --> C["5s to call bluff (atomic lock)"]
     C -->|No Call| T
     C -->|Challenged| R["4s Face-Off Reveal"]
-    R -->|LIAR!| LP["Liar Takes Pile"]
-    R -->|HONEST!| CP["Challenger Takes Pile"]
+    R -->|Bluff| LP["Liar Takes Pile"]
+    R -->|True| CP["Challenger Takes Pile"]
     LP --> T
     CP --> T
 ```
 
 ## Key Features
-- **Oval Poker Table & Themes:** Players sit around the left, top, and right edges of a cushioned oval table. Leader can switch live between **Emerald**, **Royal Navy**, **Crimson Velvet**, and **Midnight Gold**.
-- **Interactive Tutorial (`/demo`):** 8-step no-login guided game on the same oval poker table with hovering coach bubbles and custom sounds.
-- **Custom Web Audio Sounds:** Distinct synthesized sounds for toggles, card clicks, play, pass, start game, `CALL BLUFF!`, `HONEST!`, and `LIAR!`, with a remembered mute toggle (`localStorage`).
-- **Recent Games (`/recent`):** One-tap rejoin showing live status (`In Lobby`, `In Progress`, `Finished`).
-- **Leader Controls:** Max players `3-64` (locked to live count), `Classic` or `Tournament`, `1-6` or `Auto` decks, turn timer (`Off`, `10s-45s`), wild Jokers toggle.
+- **Oval Poker Table & Themes:** Players sit around the rim of an oval table behind animal masks. The host picks the felt in the lobby: **Crimson**, **Emerald**, **Navy**, or **Gold**.
+- **Interactive Tutorial (`/demo`):** 8-step no-login guided game on the same oval poker table with captions that say what to do next and custom sounds.
+- **Custom Web Audio Sounds:** Distinct synthesized sounds for toggles, card clicks, play, pass, start game, calling bluff, a true claim, and a lie, with a remembered mute toggle (`localStorage`).
+- **Recent Games (`/recent`):** One-tap rejoin showing live status (`In the lobby`, `Playing now`, `Finished`).
+- **Leader Controls:** Max players `3-64` (locked to live count), `One table` or `Tournament`, `1-6` or `Auto` decks, turn timer (`Off`, `10s-45s`), wild Jokers toggle.
 - **Leader Handoff & Spectators:** Offline/departed leaders pass the crown automatically. Spectators can never become leader and can join if a lobby slot opens.
 
 ## Scalability (Tournament Pods)

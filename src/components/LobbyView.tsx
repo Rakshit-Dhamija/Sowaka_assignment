@@ -3,26 +3,17 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
+import { Check, ChevronLeft, Copy, Crown } from "lucide-react";
 import {
-  Check,
-  Copy,
-  Crown,
-  LogOut,
-  Play,
-  Users,
-  Wifi,
-  WifiOff,
-  Trophy,
-  Layers,
-  Sparkles,
-} from "lucide-react";
-import {
+  DEFAULT_TABLE_THEME,
   DeckCountOption,
   GameMode,
   MAX_MAX_PARTICIPANTS,
   MIN_MAX_PARTICIPANTS,
   MIN_PLAYERS_TO_START,
+  RoomConfig,
   RoomData,
+  TableTheme,
 } from "@/types/game";
 import { resolveDeckCount } from "@/lib/bluffEngine";
 import {
@@ -33,6 +24,36 @@ import {
 } from "@/lib/roomService";
 import { playStartGame, playToggle } from "@/lib/sounds";
 import { useAuth } from "@/components/AuthProvider";
+import { Mask, MaskName, assignMasks } from "@/components/art/masks";
+import { Choice, Slider, Toggle } from "@/components/controls";
+
+const MODES: readonly (readonly [GameMode, string])[] = [
+  ["classic", "One table"],
+  ["tournament", "Tournament"],
+];
+const DECKS: readonly (readonly [DeckCountOption, string])[] = [
+  ["auto", "Auto"],
+  [1, "1"],
+  [2, "2"],
+  [3, "3"],
+  [4, "4"],
+  [5, "5"],
+  [6, "6"],
+];
+const TURN_TIMES: readonly (readonly [number, string])[] = [
+  [0, "Off"],
+  [10, "10 s"],
+  [15, "15 s"],
+  [20, "20 s"],
+  [30, "30 s"],
+  [45, "45 s"],
+];
+const THEMES: readonly (readonly [TableTheme, string])[] = [
+  ["crimson", "Crimson"],
+  ["emerald", "Emerald"],
+  ["navy", "Navy"],
+  ["midnight", "Gold"],
+];
 
 interface LobbyViewProps {
   room: RoomData;
@@ -41,31 +62,32 @@ interface LobbyViewProps {
   isSpectator: boolean;
 }
 
-function PlayerAvatar({
+/** Their Google profile picture, with an initial circle as fallback. */
+function PlayerFace({
   photoURL,
   displayName,
 }: {
+  mask?: MaskName;
   photoURL: string;
-  displayName: string;
+  displayName?: string;
 }) {
   const [failed, setFailed] = useState(false);
-
-  if (!photoURL || failed) {
-    return (
-      <div className="w-9 h-9 rounded-full bg-emerald-600 flex items-center justify-center font-bold text-sm shrink-0">
-        {displayName.charAt(0).toUpperCase()}
-      </div>
-    );
-  }
-
   return (
-    <img
-      src={photoURL}
-      alt={displayName}
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
-      className="w-9 h-9 rounded-full object-cover border border-slate-600 shrink-0"
-    />
+    <span className="relative shrink-0">
+      {photoURL && !failed ? (
+        <img
+          src={photoURL}
+          alt={displayName || "Player"}
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
+          className="size-11 rounded-full object-cover ring-2 ring-gold/40 shadow"
+        />
+      ) : (
+        <span className="size-11 rounded-full bg-gradient-to-br from-stone-800 to-stone-950 ring-2 ring-gold/40 flex items-center justify-center font-sans font-extrabold text-ivory text-base shadow">
+          {(displayName || "P").charAt(0).toUpperCase()}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -151,406 +173,238 @@ export function LobbyView({
     }
   };
 
-  const recommendedDecks = resolveDeckCount(
+  const decks = resolveDeckCount(
     room.config.deckCount,
     Math.max(3, players.length)
   );
+  const masks = assignMasks(room.players);
+  const theme = room.config.tableTheme ?? DEFAULT_TABLE_THEME;
+
+  const change = (config: Partial<RoomConfig>) => {
+    if (!isLeader) return;
+    playToggle();
+    updateRoomConfig(roomCode, config);
+  };
 
   return (
-    <div
-      className={`min-h-screen theme-${
-        room.config.tableTheme ?? "emerald"
-      } text-slate-50 pb-10`}
-    >
-      <div className="max-w-md mx-auto px-4 pt-5 space-y-5">
-        {/* Room Code & Share Card */}
-        <div className="rounded-3xl bg-black/35 backdrop-blur border gold-rim p-5 text-center space-y-4">
-          <div className="flex items-center justify-between text-xs text-slate-400">
-            <span className="uppercase tracking-wider font-semibold">
-              Room Lobby
-            </span>
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-medium">
-                {players.length} / {room.config.maxParticipants}
-              </span>
-              <button
-                type="button"
-                disabled={leaving}
-                onClick={handleLeave}
-                className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-800 hover:bg-rose-500/20 hover:text-rose-300 text-slate-400 transition"
-                title="Leave room"
-              >
-                <LogOut className="w-3 h-3" />
-                Leave
-              </button>
-            </div>
-          </div>
+    <main className="scene flex flex-col" data-felt={theme}>
+      <div className="mx-auto w-full max-w-5xl flex-1 px-5 pb-8 pt-[max(1rem,env(safe-area-inset-top))]">
+        <button
+          type="button"
+          disabled={leaving}
+          onClick={handleLeave}
+          className="icon-button -ml-3"
+          title="Leave the room"
+          aria-label="Leave the room"
+        >
+          <ChevronLeft className="size-6" strokeWidth={1.7} />
+        </button>
 
-          <div>
-            <p className="text-xs text-slate-400 mb-1">Room Code</p>
-            <div
-              className={`text-4xl font-black tracking-[0.22em] font-mono ${
-                room.config.tableTheme === "navy"
-                  ? "text-sky-300"
-                  : room.config.tableTheme === "crimson"
-                  ? "text-rose-300"
-                  : room.config.tableTheme === "emerald"
-                  ? "text-emerald-300"
-                  : "text-amber-300"
-              }`}
-            >
+        <div className="mt-4 grid gap-10 lg:grid-cols-[1fr_24rem] lg:gap-16">
+          <div className="min-w-0">
+            <h1 className="text-lg text-bone">Your room is</h1>
+            <p className="mt-1 font-display text-[clamp(3rem,15.5vw,6rem)] font-medium leading-none tracking-[.05em]">
               {roomCode}
-            </div>
-          </div>
-
-          <div className="flex justify-center">
-            <div className="bg-white p-3 rounded-xl shadow-inner">
-              <QRCodeSVG value={inviteUrl} size={136} level="M" />
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleCopy}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.98] transition text-sm font-medium"
-          >
-            {copied ? (
-              <>
-                <Check className="w-4 h-4 text-emerald-400" />
-                <span className="text-emerald-400">Invite Link Copied!</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-4 h-4 text-slate-300" />
-                <span>Copy Invite Link</span>
-              </>
-            )}
-          </button>
-        </div>
-
-        {/* Spectator Banner */}
-        {isSpectator && (
-          <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-3 text-sm text-amber-200 text-center space-y-2.5">
-            <p>
-              You joined as a <strong>Spectator</strong>. You&apos;ll be able to
-              watch live reveals and send reactions once the game begins.
             </p>
-            {user && players.length < room.config.maxParticipants && (
-              <button
-                type="button"
-                onClick={() => switchSpectatorToPlayer(roomCode, user)}
-                className="w-full py-2 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition active:scale-[0.98]"
-              >
-                Slot Available — Join as Player!
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* Room Leader Controls */}
-        {isLeader && (
-          <div className="rounded-2xl bg-slate-900 border border-amber-500/30 p-4 space-y-4">
-            <div className="flex items-center gap-2 text-amber-400 font-semibold text-sm">
-              <Crown className="w-4 h-4" />
-              <span>Room Leader Controls</span>
+            <div className="mt-6 flex items-center gap-5">
+              <div className="rounded-[3px] bg-[#f7f0e2] p-2.5">
+                <QRCodeSVG
+                  value={inviteUrl}
+                  size={104}
+                  level="M"
+                  bgColor="#f7f0e2"
+                  fgColor="#1a0d10"
+                />
+              </div>
+              <div className="min-w-0">
+                <p className="mb-3 text-sm text-bone">
+                  Scan it, send the link, or read out the code.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className="plate plate-ivory"
+                >
+                  {copied ? (
+                    <Check className="size-[18px]" strokeWidth={1.7} />
+                  ) : (
+                    <Copy className="size-[18px]" strokeWidth={1.7} />
+                  )}
+                  {copied ? "Link copied" : "Copy invite link"}
+                </button>
+              </div>
             </div>
 
-            {/* Max Participants */}
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs text-slate-300">
-                <span className="flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5" /> Max Participants
-                </span>
-                <span className="font-bold text-amber-400">
-                  {room.config.maxParticipants}
-                </span>
+            {isSpectator && (
+              <div className="notice mt-8 sm:flex sm:items-center sm:justify-between sm:gap-5">
+                <p>
+                  You are here to watch. You can follow every reveal and react
+                  once the game begins.
+                </p>
+                {user && players.length < room.config.maxParticipants && (
+                  <button
+                    type="button"
+                    onClick={() => switchSpectatorToPlayer(roomCode, user)}
+                    className="plate plate-crimson mt-3 w-full shrink-0 sm:mt-0 sm:w-auto"
+                  >
+                    Take a free seat
+                  </button>
+                )}
               </div>
-              <input
-                type="range"
+            )}
+
+            <h2 className="mb-2 mt-10 flex items-baseline justify-between font-display text-2xl font-medium">
+              In the room
+              <span className="numerals font-sans text-sm text-bone">
+                {players.length} of {room.config.maxParticipants}
+              </span>
+            </h2>
+            <ul className="divide-y divide-seam/60 border-y border-seam/60">
+              {players.map((p) => (
+                <li
+                  key={p.uid}
+                  className="flex min-h-[4.5rem] items-center gap-4 py-2"
+                >
+                  <PlayerFace
+                    mask={masks[p.uid] ?? "fox"}
+                    photoURL={p.photoURL}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-lg font-medium">
+                      {p.displayName}
+                    </p>
+                    {p.uid === currentUid && (
+                      <p className="text-sm text-smoke">You</p>
+                    )}
+                  </div>
+                  {p.uid === room.meta.leaderUid && (
+                    <span className="flex shrink-0 items-center gap-1.5 text-sm text-gold">
+                      <Crown className="size-[18px]" strokeWidth={1.7} /> Host
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {spectators.length > 0 && (
+              <p className="mt-4 text-sm text-bone">
+                Watching: {spectators.map((s) => s.displayName).join(", ")}
+              </p>
+            )}
+          </div>
+
+          <section aria-labelledby="house-rules" className="min-w-0 lg:pt-1">
+            <h2 id="house-rules" className="font-display text-2xl font-medium">
+              House rules
+            </h2>
+            {!isLeader && (
+              <p className="mt-1 text-sm text-smoke">The host chooses these.</p>
+            )}
+            <div className="mt-4 grid gap-6">
+              <Choice
+                label="The game"
+                value={room.config.mode}
+                options={MODES}
+                disabled={!isLeader}
+                onChange={(mode) => change({ mode })}
+                note={
+                  room.config.mode === "classic"
+                    ? "Everyone sits together. The first one out of cards wins."
+                    : "Tables of up to six. The first two out of cards go through, until one table is left."
+                }
+              />
+              <Slider
+                label="Most players"
                 min={Math.max(MIN_MAX_PARTICIPANTS, players.length)}
                 max={MAX_MAX_PARTICIPANTS}
                 value={Math.max(room.config.maxParticipants, players.length)}
-                onChange={(e) =>
+                disabled={!isLeader}
+                onChange={(value) =>
                   updateRoomConfig(roomCode, {
                     maxParticipants: Math.max(
                       MIN_MAX_PARTICIPANTS,
                       players.length,
-                      Number(e.target.value)
+                      value
                     ),
                   })
                 }
-                className="w-full accent-amber-400"
+              />
+              <Choice
+                label="Decks of cards"
+                value={room.config.deckCount}
+                options={DECKS}
+                disabled={!isLeader}
+                onChange={(deckCount) => change({ deckCount })}
+                note={
+                  room.config.deckCount === "auto" &&
+                  room.config.mode === "classic" &&
+                  `${decks === 1 ? "One deck" : `${decks} decks`} for the people here now.`
+                }
+              />
+              <Choice
+                label="Time for each turn"
+                value={room.config.turnDurationSec ?? 20}
+                options={TURN_TIMES}
+                disabled={!isLeader}
+                onChange={(turnDurationSec) => change({ turnDurationSec })}
+              />
+              <Choice
+                label="The felt"
+                value={theme}
+                options={THEMES.map(
+                  ([id, name]) =>
+                    [
+                      id,
+                      <React.Fragment key={id}>
+                        <i className="swatch" data-felt={id} />
+                        {name}
+                      </React.Fragment>,
+                    ] as const
+                )}
+                disabled={!isLeader}
+                onChange={(tableTheme) => change({ tableTheme })}
+              />
+              <Toggle
+                label="Jokers"
+                detail="They count as any rank."
+                checked={room.config.includeJokers}
+                disabled={!isLeader}
+                onChange={(includeJokers) => change({ includeJokers })}
               />
             </div>
+          </section>
+        </div>
+      </div>
 
-            {/* Game Mode */}
-            <div className="space-y-1.5">
-              <span className="flex items-center gap-1.5 text-xs text-slate-300">
-                <Trophy className="w-3.5 h-3.5" /> Game Mode
-              </span>
-              <div className="grid grid-cols-2 gap-2">
-                {(["classic", "tournament"] as GameMode[]).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => {
-                      playToggle();
-                      updateRoomConfig(roomCode, { mode });
-                    }}
-                    className={`py-2 px-3 rounded-xl text-xs font-semibold capitalize border transition ${
-                      room.config.mode === mode
-                        ? "bg-amber-400 text-slate-950 border-amber-400"
-                        : "bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700"
-                    }`}
-                  >
-                    {mode === "classic" ? "Classic (1 Table)" : "Tournament Pods"}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Number of Decks */}
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs text-slate-300">
-                <span className="flex items-center gap-1.5">
-                  <Layers className="w-3.5 h-3.5" /> Number of Decks
-                </span>
-                <span className="text-slate-400">
-                  {room.config.deckCount === "auto"
-                    ? `Auto (${recommendedDecks} deck${recommendedDecks > 1 ? "s" : ""})`
-                    : `${room.config.deckCount} deck${Number(room.config.deckCount) > 1 ? "s" : ""}`}
-                </span>
-              </div>
-              <div className="grid grid-cols-7 gap-1">
-                {(["auto", 1, 2, 3, 4, 5, 6] as DeckCountOption[]).map(
-                  (opt) => (
-                    <button
-                      key={String(opt)}
-                      type="button"
-                      onClick={() => {
-                        playToggle();
-                        updateRoomConfig(roomCode, { deckCount: opt });
-                      }}
-                      className={`py-1.5 rounded-lg text-[11px] font-bold uppercase border transition ${
-                        room.config.deckCount === opt
-                          ? "bg-emerald-500 text-slate-950 border-emerald-400"
-                          : "bg-slate-800 text-slate-300 border-slate-700"
-                      }`}
-                    >
-                      {opt === "auto" ? "Auto" : opt}
-                    </button>
-                  )
-                )}
-              </div>
-            </div>
-
-            {/* Table Felt Theme */}
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs text-slate-300">
-                <span>Table Theme</span>
-                <span className="font-bold text-amber-400 capitalize">
-                  {room.config.tableTheme ?? "emerald"}
-                </span>
-              </div>
-              <div className="grid grid-cols-4 gap-1.5">
-                {(
-                  [
-                    { id: "emerald", label: "Emerald", dot: "bg-emerald-500" },
-                    { id: "navy", label: "Navy", dot: "bg-sky-500" },
-                    { id: "crimson", label: "Crimson", dot: "bg-rose-500" },
-                    { id: "midnight", label: "Gold", dot: "bg-amber-400" },
-                  ] as const
-                ).map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => {
-                      playToggle();
-                      updateRoomConfig(roomCode, { tableTheme: t.id });
-                    }}
-                    className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border flex items-center justify-center gap-1 transition ${
-                      (room.config.tableTheme ?? "emerald") === t.id
-                        ? "bg-amber-400 text-slate-950 border-amber-400"
-                        : "bg-slate-800 text-slate-300 border-slate-700"
-                    }`}
-                  >
-                    <span className={`w-2 h-2 rounded-full ${t.dot}`} />
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Turn Timer */}
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs text-slate-300">
-                <span>Time per Turn</span>
-                <span className="font-bold text-amber-400">
-                  {(room.config.turnDurationSec ?? 20) === 0
-                    ? "No Limit"
-                    : `${room.config.turnDurationSec ?? 20}s`}
-                </span>
-              </div>
-              <div className="grid grid-cols-6 gap-1">
-                {[0, 10, 15, 20, 30, 45].map((sec) => (
-                  <button
-                    key={sec}
-                    type="button"
-                    onClick={() => {
-                      playToggle();
-                      updateRoomConfig(roomCode, { turnDurationSec: sec });
-                    }}
-                    className={`py-1.5 rounded-lg text-[11px] font-bold border transition ${
-                      (room.config.turnDurationSec ?? 20) === sec
-                        ? "bg-amber-400 text-slate-950 border-amber-400"
-                        : "bg-slate-800 text-slate-300 border-slate-700"
-                    }`}
-                  >
-                    {sec === 0 ? "Off" : `${sec}s`}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Include Jokers */}
-            <label className="flex items-center justify-between cursor-pointer pt-1">
-              <span className="flex items-center gap-1.5 text-xs text-slate-300">
-                <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-                Include Jokers (Wild Cards)
-              </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={room.config.includeJokers}
-                onClick={() => {
-                  playToggle();
-                  updateRoomConfig(roomCode, {
-                    includeJokers: !room.config.includeJokers,
-                  });
-                }}
-                className={`w-11 h-6 rounded-full transition relative ${
-                  room.config.includeJokers ? "bg-purple-500" : "bg-slate-700"
-                }`}
-              >
-                <span
-                  className={`absolute left-0 top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${
-                    room.config.includeJokers
-                      ? "translate-x-[22px]"
-                      : "translate-x-0.5"
-                  }`}
-                />
-              </button>
-            </label>
-
-            {error && (
-              <p className="text-xs text-rose-400 text-center">{error}</p>
-            )}
-
+      <footer className="sticky bottom-0 z-10 border-t border-seam/70 bg-soot/95 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md">
+        <div className="mx-auto flex max-w-5xl flex-col gap-3 px-5 sm:flex-row sm:items-center sm:justify-between">
+          <p
+            className={`text-center sm:text-left ${error ? "text-[#ff8d98]" : "text-bone"}`}
+            role="status"
+          >
+            {error ?? waitingFor()}
+          </p>
+          {isLeader && (
             <button
               type="button"
               disabled={!canStart || starting}
               onClick={handleStart}
-              className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-bold text-base transition active:scale-[0.98]"
+              className="plate plate-crimson min-h-14 text-lg sm:min-w-56"
             >
-              <Play className="w-5 h-5 fill-current" />
-              {starting
-                ? "Dealing Cards..."
-                : canStart
-                ? `Start Game (${onlinePlayers.length} Online)`
-                : `Need ${MIN_PLAYERS_TO_START} Online (${onlinePlayers.length}/${MIN_PLAYERS_TO_START})`}
+              {starting ? "Dealing" : "Deal the cards"}
             </button>
-          </div>
-        )}
-
-        {/* Non-leader Game Info Summary */}
-        {!isLeader && (
-          <div className="rounded-xl bg-slate-900 border border-slate-800 px-4 py-3 flex items-center justify-between text-xs text-slate-400">
-            <span className="capitalize">
-              Mode: <strong className="text-slate-200">{room.config.mode}</strong>
-            </span>
-            <span>
-              Decks:{" "}
-              <strong className="text-slate-200 uppercase">
-                {room.config.deckCount}
-              </strong>
-            </span>
-            <span>
-              Jokers:{" "}
-              <strong className="text-slate-200">
-                {room.config.includeJokers ? "On" : "Off"}
-              </strong>
-            </span>
-          </div>
-        )}
-
-        {/* Joined Players List */}
-        <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Players ({players.length})
-          </h2>
-          <div className="space-y-2">
-            {players.map((p) => (
-              <div
-                key={p.uid}
-                className="flex items-center justify-between p-2.5 rounded-xl bg-slate-800/70"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <PlayerAvatar
-                    photoURL={p.photoURL}
-                    displayName={p.displayName}
-                  />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-medium text-sm truncate">
-                        {p.displayName}
-                      </span>
-                      {p.uid === room.meta.leaderUid && (
-                        <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                      )}
-                      {p.uid === currentUid && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300">
-                          You
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                <span className="flex items-center gap-1 text-[11px] shrink-0">
-                  {p.online ? (
-                    <>
-                      <Wifi className="w-3.5 h-3.5 text-emerald-400" />
-                      <span className="text-emerald-400">Online</span>
-                    </>
-                  ) : (
-                    <>
-                      <WifiOff className="w-3.5 h-3.5 text-slate-500" />
-                      <span className="text-slate-500">Offline</span>
-                    </>
-                  )}
-                </span>
-              </div>
-            ))}
-          </div>
-
-          {spectators.length > 0 && (
-            <div className="pt-2 border-t border-slate-800">
-              <p className="text-[11px] text-slate-400 mb-2">
-                Spectators ({spectators.length})
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {spectators.map((s) => (
-                  <span
-                    key={s.uid}
-                    className="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300"
-                  >
-                    {s.displayName}
-                  </span>
-                ))}
-              </div>
-            </div>
           )}
         </div>
-      </div>
-    </div>
+      </footer>
+    </main>
   );
+
+  function waitingFor() {
+    const missing = MIN_PLAYERS_TO_START - onlinePlayers.length;
+    if (missing > 0) {
+      return `Waiting for ${missing} more ${missing === 1 ? "player" : "players"}.`;
+    }
+    return isLeader
+      ? `${onlinePlayers.length} players are here.`
+      : "Waiting for the host to deal.";
+  }
 }

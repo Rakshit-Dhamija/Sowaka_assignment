@@ -61,6 +61,8 @@ export type GamePhase =
   | "finished";
 
 export type TableTheme = "emerald" | "navy" | "crimson" | "midnight";
+/** What a room looks like until its leader picks something else. */
+export const DEFAULT_TABLE_THEME: TableTheme = "crimson";
 
 export interface RoomConfig {
   maxParticipants: number; // 3..64

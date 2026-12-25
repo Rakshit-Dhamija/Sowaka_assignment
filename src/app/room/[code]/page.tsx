@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { onValue, ref } from "firebase/database";
-import { Eye, Home, Users } from "lucide-react";
 import { db } from "@/lib/firebase";
 import { Card, RoomData } from "@/types/game";
 import { useAuth } from "@/components/AuthProvider";
@@ -15,6 +14,7 @@ import {
 import { saveRecentRoom } from "@/lib/recentRooms";
 import { LobbyView } from "@/components/LobbyView";
 import { GameTable } from "@/components/GameTable";
+import { Page, Waiting } from "@/components/Page";
 
 export default function RoomPage() {
   const params = useParams<{ code: string }>();
@@ -133,7 +133,9 @@ export default function RoomPage() {
   useEffect(() => {
     if (!user || !roomCode || !activeTableId) return;
     const tBase = `rooms/${roomCode}/tables/${activeTableId}`;
-    const patchTable = (partial: Partial<NonNullable<RoomData["tables"]>[string]>) => {
+    const patchTable = (
+      partial: Partial<NonNullable<RoomData["tables"]>[string]>
+    ) => {
       setRoom((prev) => {
         if (!prev) return prev;
         const existing = prev.tables?.[activeTableId] ?? {
@@ -203,78 +205,72 @@ export default function RoomPage() {
   };
 
   if (authLoading || !user || joinStatus === "joining") {
-    return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400 text-sm">
-        Entering room {roomCode}...
-      </div>
-    );
+    return <Waiting>Finding room {roomCode}</Waiting>;
   }
 
   if (joinStatus === "not_found") {
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-50 flex flex-col items-center justify-center px-5 text-center space-y-4">
-        <h1 className="text-2xl font-black">Room Not Found</h1>
-        <p className="text-sm text-slate-400">
-          No active room exists with code{" "}
-          <span className="font-mono text-amber-400">{roomCode}</span>.
-        </p>
+      <Page
+        title="No such room"
+        intro={
+          <>
+            Nobody has a room open with the code{" "}
+            <strong className="text-ivory">{roomCode}</strong>. Check it with
+            whoever sent it to you.
+          </>
+        }
+      >
         <button
           type="button"
           onClick={() => router.push("/")}
-          className="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold text-sm flex items-center gap-2"
+          className="plate plate-crimson min-h-14 w-full text-lg sm:w-auto sm:min-w-64"
         >
-          <Home className="w-4 h-4" /> Back Home
+          Back to the start
         </button>
-      </div>
+      </Page>
     );
   }
 
   if (joinStatus === "full") {
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-50 flex flex-col items-center justify-center px-5 text-center space-y-5">
-        <div className="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400">
-          <Users className="w-7 h-7" />
-        </div>
-        <div className="space-y-1">
-          <h1 className="text-2xl font-black">Room Full</h1>
-          <p className="text-sm text-slate-400">
-            Room <span className="font-mono text-amber-400">{roomCode}</span>{" "}
-            has reached its maximum player limit.
-          </p>
-        </div>
-        <div className="flex flex-col gap-2 w-full max-w-xs">
+      <Page
+        title="Every seat is taken"
+        intro={
+          <>
+            Room <strong className="text-ivory">{roomCode}</strong> is full. You
+            can still come in and watch.
+          </>
+        }
+      >
+        <div className="grid gap-3 sm:max-w-xs">
           <button
             type="button"
             onClick={handleJoinAsSpectator}
-            className="w-full py-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm flex items-center justify-center gap-2"
+            className="plate plate-crimson min-h-14 text-lg"
           >
-            <Eye className="w-4 h-4" /> Join as Spectator
+            Watch the game
           </button>
           <button
             type="button"
             onClick={() => router.push("/")}
-            className="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm"
+            className="plate plate-quiet"
           >
-            Back Home
+            Back to the start
           </button>
         </div>
-      </div>
+      </Page>
     );
   }
 
   if (!room) {
-    return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400 text-sm">
-        Syncing room state...
-      </div>
-    );
+    return <Waiting>Opening the room</Waiting>;
   }
 
   const activeTable = activeTableId ? room.tables?.[activeTableId] : undefined;
   const notInTurnOrder = Boolean(
     room.meta.status !== "lobby" &&
-      activeTable?.state?.turnOrder?.length &&
-      !activeTable.state.turnOrder.includes(user.uid)
+    activeTable?.state?.turnOrder?.length &&
+    !activeTable.state.turnOrder.includes(user.uid)
   );
   const isSpectator =
     Boolean(room.spectators?.[user.uid]) ||
@@ -294,11 +290,7 @@ export default function RoomPage() {
   }
 
   if (!activeTable) {
-    return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400 text-sm">
-        Preparing your table...
-      </div>
-    );
+    return <Waiting>Setting the table</Waiting>;
   }
 
   return (

@@ -1,6 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { AuthProvider } from "@/components/AuthProvider";
+import "@fontsource-variable/bodoni-moda/opsz.css";
+import "@fontsource-variable/bodoni-moda/opsz-italic.css";
+import "@fontsource-variable/dm-sans";
 import "./globals.css";
+import "./table.css";
 
 export const metadata: Metadata = {
   title: "Bluff — Multiplayer Card Game",
@@ -12,7 +16,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
-  themeColor: "#020617",
+  viewportFit: "cover",
+  themeColor: "#0c0809",
 };
 
 export default function RootLayout({
@@ -21,11 +26,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
-      <body
-        className="antialiased bg-slate-950 text-slate-50 min-h-screen"
-        suppressHydrationWarning
-      >
+    <html lang="en" suppressHydrationWarning>
+      <body suppressHydrationWarning>
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
