@@ -45,16 +45,32 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-50 flex flex-col items-center justify-center px-5 py-10">
-      <div className="max-w-sm w-full space-y-8">
+    <div className="min-h-[100dvh] felt-surface text-slate-50 flex flex-col items-center justify-center px-5 py-10 relative overflow-hidden">
+      {/* Animated Floating Fanned Cards Backdrop */}
+      <div className="pointer-events-none absolute top-12 inset-x-0 flex justify-center opacity-30">
+        <div className="flex items-center justify-center animate-float-slow">
+          <div className="w-20 h-28 rounded-xl card-back-ornate border-2 border-amber-300/50 -rotate-[22deg] -mr-8 shadow-2xl" />
+          <div className="w-20 h-28 rounded-xl bg-[#faf7f0] border-2 border-amber-300/60 rotate-[-6deg] -mr-8 shadow-2xl flex items-center justify-center text-rose-600 text-3xl font-black">
+            ♥
+          </div>
+          <div className="w-20 h-28 rounded-xl bg-[#faf7f0] border-2 border-amber-300/60 rotate-[10deg] -mr-8 shadow-2xl flex items-center justify-center text-slate-900 text-3xl font-black">
+            ♠
+          </div>
+          <div className="w-20 h-28 rounded-xl card-back-ornate border-2 border-amber-300/50 rotate-[24deg] shadow-2xl" />
+        </div>
+      </div>
+
+      <div className="relative z-10 max-w-sm w-full space-y-7">
         {/* Brand Header */}
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-800 shadow-lg shadow-emerald-500/20 mb-2">
-            <Spade className="w-9 h-9 text-slate-950 fill-current" />
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-300 via-amber-400 to-amber-600 shadow-[0_10px_30px_rgba(251,191,36,0.3)] mb-2">
+            <Spade className="w-9 h-9 text-emerald-950 fill-current" />
           </div>
-          <h1 className="text-4xl font-black tracking-tight">BLUFF</h1>
-          <p className="text-sm text-slate-400">
-            Office-ready multiplayer card game. Join by link, code, or QR.
+          <h1 className="text-5xl font-black tracking-[0.14em] text-amber-300 drop-shadow">
+            BLUFF
+          </h1>
+          <p className="text-sm text-emerald-100/75">
+            Fast multiplayer deception for workplace breaks &amp; office tournaments.
           </p>
         </div>
 

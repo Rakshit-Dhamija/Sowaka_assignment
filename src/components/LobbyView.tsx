@@ -154,10 +154,10 @@ export function LobbyView({
   );
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-50 pb-10">
+    <div className="min-h-screen felt-surface text-slate-50 pb-10">
       <div className="max-w-md mx-auto px-4 pt-5 space-y-5">
         {/* Room Code & Share Card */}
-        <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 text-center space-y-4">
+        <div className="rounded-3xl bg-emerald-950/70 backdrop-blur border gold-rim p-5 text-center space-y-4">
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span className="uppercase tracking-wider font-semibold">
               Room Lobby

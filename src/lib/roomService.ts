@@ -272,7 +272,9 @@ export async function transferLeadershipIfNeeded(
 export async function startGame(roomCode: string, room: RoomData): Promise<void> {
   const code = roomCode.toUpperCase();
   const activeUids = Object.values(room.players || {})
-    .filter((p) => p && p.uid && p.displayName && !p.isSpectator)
+    .filter(
+      (p) => p && p.uid && p.displayName && p.online && !p.isSpectator
+    )
     .map((p) => p.uid);
 
   if (activeUids.length < 3) {

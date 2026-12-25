@@ -305,9 +305,15 @@ export function GameTable({
     !dismissedAlonePrompt;
 
   return (
-    <div className="min-h-[100dvh] bg-slate-950 text-slate-50 flex flex-col justify-between">
+    <div
+      className={`min-h-[100dvh] felt-surface text-slate-50 flex flex-col justify-between ${
+        state.phase === "challenge_window" && secondsLeft <= 3
+          ? "animate-danger-vignette"
+          : ""
+      }`}
+    >
       {/* Sticky Top Bar */}
-      <header className="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800">
+      <header className="sticky top-0 z-30 bg-emerald-950/85 backdrop-blur border-b border-amber-300/20">
         <div className="max-w-md mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
           <div>
             <p className="text-[10px] uppercase tracking-wider text-slate-400">
@@ -553,7 +559,7 @@ export function GameTable({
         )}
 
         {/* Center Card Table */}
-        <div className="w-full flex-1 min-h-[120px] rounded-2xl bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-emerald-900/50 via-emerald-950/70 to-slate-900 border border-emerald-700/30 p-3 flex flex-col items-center justify-center gap-2">
+        <div className="w-full flex-1 min-h-[140px] rounded-[2rem] felt-surface border-2 gold-rim p-3.5 flex flex-col items-center justify-center gap-2.5">
           {/* Finished State */}
           {state.phase === "finished" && (
             <div className="text-center space-y-4">
@@ -603,24 +609,30 @@ export function GameTable({
           {state.phase === "reveal" && state.lastReveal && (
             <div className="text-center space-y-3 w-full">
               <div
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider ${
+                className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-widest animate-stamp-slam shadow-lg ${
                   state.lastReveal.wasLie
-                    ? "bg-rose-500 text-white"
-                    : "bg-emerald-500 text-slate-950"
+                    ? "bg-rose-600 text-white ring-2 ring-rose-300/60"
+                    : "bg-amber-400 text-slate-950 ring-2 ring-amber-200/80"
                 }`}
               >
                 {state.lastReveal.wasLie ? "BLUFF CAUGHT!" : "TELLING THE TRUTH!"}
               </div>
-              <p className="text-xs text-slate-300">
+              <p className="text-xs text-slate-200">
                 <strong>{state.lastReveal.activePlayerName}</strong> claimed{" "}
                 {state.lastReveal.playedCards.length}×{" "}
-                <strong className="text-amber-400">
+                <strong className="text-amber-300">
                   {state.lastReveal.declaredRank}
                 </strong>
               </p>
               <div className="flex justify-center gap-2 flex-wrap">
-                {state.lastReveal.playedCards.map((card) => (
-                  <PlayingCard key={card.id} card={card} size="md" />
+                {state.lastReveal.playedCards.map((card, idx) => (
+                  <div
+                    key={card.id}
+                    className="animate-flip-in"
+                    style={{ animationDelay: `${idx * 90}ms` }}
+                  >
+                    <PlayingCard card={card} size="md" />
+                  </div>
                 ))}
               </div>
               <p className="text-xs font-semibold text-amber-200">
@@ -721,7 +733,7 @@ export function GameTable({
 
       {/* Bottom Hand & Controls */}
       {!isSpectator && !state.winners?.includes(currentUser.uid) && (
-        <footer className="shrink-0 bg-slate-900/95 border-t border-slate-800 pb-14 sm:pb-3 pt-1.5">
+        <footer className="shrink-0 bg-emerald-950/85 backdrop-blur border-t border-amber-300/20 pb-14 sm:pb-3 pt-1.5">
           <div className="max-w-md mx-auto">
             {isMyTurn && !state.targetRank && (
               <div className="px-4 pb-2">
