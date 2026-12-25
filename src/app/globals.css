@@ -27,6 +27,42 @@ body {
     repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.012) 0px, rgba(255, 255, 255, 0.012) 1px, transparent 1px, transparent 4px);
 }
 
+/* Switchable Casino Felt Table Themes */
+.theme-emerald {
+  background-color: #051c16;
+  background-image:
+    radial-gradient(ellipse at 50% 35%, rgba(16, 185, 129, 0.24) 0%, rgba(6, 78, 59, 0.35) 38%, rgba(2, 16, 12, 0.94) 85%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.012) 0px, rgba(255, 255, 255, 0.012) 1px, transparent 1px, transparent 4px);
+}
+.theme-navy {
+  background-color: #071326;
+  background-image:
+    radial-gradient(ellipse at 50% 35%, rgba(56, 189, 248, 0.2) 0%, rgba(30, 58, 138, 0.38) 40%, rgba(2, 6, 23, 0.95) 85%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.012) 0px, rgba(255, 255, 255, 0.012) 1px, transparent 1px, transparent 4px);
+}
+.theme-crimson {
+  background-color: #1f060c;
+  background-image:
+    radial-gradient(ellipse at 50% 35%, rgba(244, 63, 94, 0.22) 0%, rgba(136, 19, 55, 0.4) 40%, rgba(16, 3, 7, 0.95) 85%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.012) 0px, rgba(255, 255, 255, 0.012) 1px, transparent 1px, transparent 4px);
+}
+.theme-midnight {
+  background-color: #0c0a09;
+  background-image:
+    radial-gradient(ellipse at 50% 35%, rgba(251, 191, 36, 0.16) 0%, rgba(41, 37, 36, 0.45) 42%, rgba(0, 0, 0, 0.96) 85%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.012) 0px, rgba(255, 255, 255, 0.012) 1px, transparent 1px, transparent 4px);
+}
+
+/* Tactile 3D beveled game buttons */
+.btn-3d {
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35), 0 8px 18px rgba(0, 0, 0, 0.3);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+.btn-3d:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 4px 10px rgba(0, 0, 0, 0.25);
+}
+
 .gold-rim {
   border-color: rgba(251, 191, 36, 0.35);
   box-shadow:

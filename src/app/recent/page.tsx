@@ -102,20 +102,20 @@ export default function RecentGamesPage() {
   }, [authLoading, user, router]);
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-50 px-5 py-8">
+    <div className="min-h-screen felt-surface text-slate-50 px-5 py-8">
       <div className="max-w-sm mx-auto space-y-6">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => router.push("/")}
-            className="p-2 rounded-xl bg-slate-900 border border-slate-800 hover:bg-slate-800 transition"
+            className="p-2 rounded-xl bg-emerald-950/80 border border-amber-300/25 hover:bg-emerald-900/80 transition"
             aria-label="Back home"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div>
-            <h1 className="text-xl font-black">Recent Games</h1>
-            <p className="text-xs text-slate-400">
+            <h1 className="text-xl font-black text-amber-300">Recent Games</h1>
+            <p className="text-xs text-emerald-100/70">
               Jump back into an active lobby or match
             </p>
           </div>

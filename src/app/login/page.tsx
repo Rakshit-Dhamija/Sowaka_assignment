@@ -55,11 +55,11 @@ function LoginContent() {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-slate-950 text-slate-50 flex flex-col items-center justify-center px-5 py-10 relative overflow-hidden">
+    <div className="min-h-[100dvh] felt-surface text-slate-50 flex flex-col items-center justify-center px-5 py-10 relative overflow-hidden">
       {/* Subtle Emerald Table Glow */}
       <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[520px] h-[520px] rounded-full bg-emerald-500/10 blur-3xl" />
 
-      <div className="relative z-10 max-w-sm w-full rounded-3xl bg-slate-900/90 border border-slate-800 backdrop-blur p-7 text-center space-y-6 shadow-2xl">
+      <div className="relative z-10 max-w-sm w-full rounded-3xl bg-emerald-950/75 border gold-rim backdrop-blur p-7 text-center space-y-6 shadow-2xl">
         {/* Brand Header */}
         <div className="space-y-3">
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-700 text-slate-950 shadow-lg shadow-emerald-500/25 mx-auto">

@@ -24,6 +24,9 @@
           },
           "turnDurationSec": {
             ".validate": "newData.isNumber() && (newData.val() === 0 || (newData.val() >= 5 && newData.val() <= 120))"
+          },
+          "tableTheme": {
+            ".validate": "newData.val() === 'emerald' || newData.val() === 'navy' || newData.val() === 'crimson' || newData.val() === 'midnight'"
           }
         },
         "players": {

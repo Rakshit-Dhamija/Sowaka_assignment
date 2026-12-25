@@ -69,7 +69,30 @@ export function GameTable({
   const [busy, setBusy] = useState(false);
   const [showRules, setShowRules] = useState(false);
   const [showExitMenu, setShowExitMenu] = useState(false);
+  const [muted, setMuted] = useState(false);
   const [dismissedAlonePrompt, setDismissedAlonePrompt] = useState(false);
+
+  const playTone = (freq: number, duration = 0.08) => {
+    if (muted || typeof window === "undefined") return;
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext })
+          .webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = freq;
+      gain.gain.value = 0.05;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + duration);
+    } catch {
+      // Ignore audio autoplay blocks
+    }
+  };
   const [startCountdown, setStartCountdown] = useState(5);
 
   // 5-second "Get Ready!" countdown when entering a newly started table
@@ -304,16 +327,52 @@ export function GameTable({
     onlineActiveCount <= 1 &&
     !dismissedAlonePrompt;
 
+  const themeId = room.config.tableTheme ?? "emerald";
+  const accent = {
+    emerald: {
+      banner: "bg-emerald-500 text-slate-950 shadow-emerald-500/35",
+      badge: "bg-emerald-400 text-slate-950",
+      ring: "ring-emerald-400 border-emerald-400 shadow-emerald-400/40",
+      play: "bg-emerald-500 hover:bg-emerald-400 text-slate-950",
+      table:
+        "bg-[radial-gradient(ellipse_at_center,_#10b98138_0%,_#064e3b_55%,_#022c22_100%)] border-stone-900 ring-amber-300/40",
+    },
+    navy: {
+      banner: "bg-sky-500 text-slate-950 shadow-sky-500/35",
+      badge: "bg-sky-400 text-slate-950",
+      ring: "ring-sky-400 border-sky-400 shadow-sky-400/40",
+      play: "bg-sky-500 hover:bg-sky-400 text-slate-950",
+      table:
+        "bg-[radial-gradient(ellipse_at_center,_#38bdf833_0%,_#1e3a8a_55%,_#0c1a3a_100%)] border-stone-900 ring-sky-300/40",
+    },
+    crimson: {
+      banner: "bg-rose-500 text-white shadow-rose-500/35",
+      badge: "bg-rose-400 text-slate-950",
+      ring: "ring-rose-400 border-rose-400 shadow-rose-400/40",
+      play: "bg-rose-500 hover:bg-rose-400 text-white",
+      table:
+        "bg-[radial-gradient(ellipse_at_center,_#f43f5e38_0%,_#881337_55%,_#3b0a17_100%)] border-stone-900 ring-rose-300/40",
+    },
+    midnight: {
+      banner: "bg-amber-400 text-slate-950 shadow-amber-400/35",
+      badge: "bg-amber-400 text-slate-950",
+      ring: "ring-amber-400 border-amber-400 shadow-amber-400/40",
+      play: "bg-amber-400 hover:bg-amber-300 text-slate-950",
+      table:
+        "bg-[radial-gradient(ellipse_at_center,_#fbbf242e_0%,_#292524_58%,_#0c0a09_100%)] border-stone-900 ring-amber-400/45",
+    },
+  }[themeId];
+
   return (
     <div
-      className={`min-h-[100dvh] felt-surface text-slate-50 flex flex-col justify-between ${
+      className={`min-h-[100dvh] theme-${themeId} text-slate-50 flex flex-col justify-between ${
         state.phase === "challenge_window" && secondsLeft <= 3
           ? "animate-danger-vignette"
           : ""
       }`}
     >
       {/* Sticky Top Bar */}
-      <header className="sticky top-0 z-30 bg-emerald-950/85 backdrop-blur border-b border-amber-300/20">
+      <header className="sticky top-0 z-30 bg-black/45 backdrop-blur-md border-b border-amber-300/25">
         <div className="max-w-md mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
           <div>
             <p className="text-[10px] uppercase tracking-wider text-slate-400">
@@ -422,8 +481,8 @@ export function GameTable({
           <div
             className={`w-full py-1.5 px-3 rounded-xl text-center font-black tracking-wide transition-all shrink-0 ${
               isMyTurn
-                ? "bg-emerald-500 text-slate-950 text-sm shadow-lg shadow-emerald-500/30 animate-pulse"
-                : "bg-sky-500/15 border border-sky-400/40 text-sky-200 text-xs"
+                ? `${accent.banner} text-sm shadow-lg animate-pulse`
+                : "bg-black/40 border border-white/15 text-slate-200 text-xs"
             }`}
           >
             {isMyTurn
@@ -433,67 +492,6 @@ export function GameTable({
               : `${activePlayer?.displayName || "Player"}'s Turn`}
           </div>
         )}
-
-        {/* Opponents Strip */}
-        <div className="w-full flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-          {state.turnOrder.map((uid) => {
-            const p = players[uid];
-            if (!p || !p.online) return null;
-            const count = table.playerCardCounts?.[uid] ?? 0;
-            const isActive = state.activeTurnUid === uid;
-            const won = winners.includes(uid);
-            const isOffline = !p.online;
-            const onlineActiveCount = state.turnOrder.filter(
-    (uid) => !winners.includes(uid) && players[uid]?.online
-  ).length;
-  const showAlonePrompt =
-    !isSpectator &&
-    state.phase !== "finished" &&
-    onlineActiveCount <= 1 &&
-    !dismissedAlonePrompt;
-
-  return (
-              <div
-                key={uid}
-                className={`shrink-0 px-3 py-2 rounded-xl border text-center min-w-[76px] transition ${
-                  won
-                    ? "bg-amber-500/20 border-amber-400/60"
-                    : isOffline
-                    ? "bg-slate-900/50 border-rose-500/40 opacity-70"
-                    : isActive
-                    ? "bg-emerald-500/15 border-emerald-400 shadow-lg shadow-emerald-500/10"
-                    : "bg-slate-900 border-slate-800"
-                }`}
-              >
-                <div className="flex items-center justify-center gap-1 mb-0.5">
-                  <span className="text-[11px] font-semibold truncate max-w-[60px]">
-                    {uid === currentUser.uid ? "You" : p.displayName.split(" ")[0]}
-                  </span>
-                  {uid === room.meta.leaderUid && (
-                    <Crown className="w-3 h-3 text-amber-400 shrink-0" />
-                  )}
-                  {isActive && !won && !isOffline && (
-                    <span className="text-[9px] px-1 py-0.5 rounded bg-emerald-400 text-slate-950 font-black">
-                      TURN
-                    </span>
-                  )}
-                  {won && <Trophy className="w-3 h-3 text-amber-400" />}
-                </div>
-                <span
-                  className={`text-xs font-bold ${
-                    isOffline && !won ? "text-rose-400" : "text-slate-300"
-                  }`}
-                >
-                  {won
-                    ? "OUT!"
-                    : isOffline
-                    ? "Offline"
-                    : `${count} card${count === 1 ? "" : "s"}`}
-                </span>
-              </div>
-            );
-          })}
-        </div>
 
         {/* Online Spectators Pill */}
         {(() => {
@@ -558,8 +556,73 @@ export function GameTable({
           </div>
         )}
 
-        {/* Center Card Table */}
-        <div className="w-full flex-1 min-h-[140px] rounded-[2rem] felt-surface border-2 gold-rim p-3.5 flex flex-col items-center justify-center gap-2.5">
+        {/* Center Oval Poker Table with Seated Opponents Around It */}
+        <div className="relative w-full flex-1 min-h-[240px] flex items-center justify-center py-6 px-4">
+          {/* Opponents positioned around the Left, Top, and Right edges */}
+          {(() => {
+            const opponents = state.turnOrder.filter(
+              (uid) => uid !== currentUser.uid && players[uid]?.online
+            );
+            return opponents.map((uid, idx) => {
+              const p = players[uid];
+              if (!p) return null;
+              const count = table.playerCardCounts?.[uid] ?? 0;
+              const isActive = state.activeTurnUid === uid;
+              const won = winners.includes(uid);
+              const t =
+                opponents.length === 1
+                  ? 0.5
+                  : idx / (opponents.length - 1);
+              // Arc from left (195°) -> top (270°) -> right (345°)
+              const angleRad = ((195 + t * 150) * Math.PI) / 180;
+              const leftPct = 50 + Math.cos(angleRad) * 44;
+              const topPct = 52 + Math.sin(angleRad) * 44;
+
+              return (
+                <div
+                  key={uid}
+                  className="absolute -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-0.5 transition-all"
+                  style={{ left: `${leftPct}%`, top: `${topPct}%` }}
+                >
+                  <div className="relative">
+                    <div
+                      className={`w-10 h-10 rounded-full flex items-center justify-center font-black text-xs border-2 bg-slate-950/90 shadow-lg transition-all ${
+                        won
+                          ? "border-amber-400 ring-2 ring-amber-400/50"
+                          : isActive
+                          ? `${accent.ring} ring-2 scale-110`
+                          : "border-white/25"
+                      }`}
+                    >
+                      {(p.displayName || "P").charAt(0).toUpperCase()}
+                    </div>
+                    {uid === room.meta.leaderUid && (
+                      <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-slate-950 border border-amber-400/80 flex items-center justify-center">
+                        <Crown className="w-2.5 h-2.5 text-amber-400" />
+                      </span>
+                    )}
+                    {isActive && !won && (
+                      <span
+                        className={`absolute -bottom-1.5 left-1/2 -translate-x-1/2 text-[7px] px-1 py-0.5 rounded-full font-black whitespace-nowrap ${accent.badge}`}
+                      >
+                        TURN
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-[10px] font-bold truncate max-w-[58px] text-slate-100 drop-shadow mt-0.5">
+                    {p.displayName.split(" ")[0]}
+                  </span>
+                  <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-black/70 border border-white/15 font-bold text-amber-200 leading-none">
+                    {won ? "OUT!" : `${count}`}
+                  </span>
+                </div>
+              );
+            });
+          })()}
+
+          <div
+            className={`relative w-full h-full min-h-[180px] rounded-[999px] border-[6px] ring-2 shadow-[0_18px_45px_rgba(0,0,0,0.65)] p-5 flex flex-col items-center justify-center gap-2.5 ${accent.table}`}
+          >
           {/* Finished State */}
           {state.phase === "finished" && (
             <div className="text-center space-y-4">
@@ -605,21 +668,24 @@ export function GameTable({
             </div>
           )}
 
-          {/* Reveal Phase */}
+          {/* Reveal Phase — Dramatic Face-Off */}
           {state.phase === "reveal" && state.lastReveal && (
             <div className="text-center space-y-3 w-full">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-200/80">
+                {state.lastReveal.challengerName.split(" ")[0]} vs{" "}
+                {state.lastReveal.activePlayerName.split(" ")[0]}
+              </p>
               <div
-                className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-widest animate-stamp-slam shadow-lg ${
+                className={`inline-flex items-center gap-1.5 px-5 py-1.5 rounded-full text-sm font-black uppercase tracking-widest animate-stamp-slam shadow-xl ${
                   state.lastReveal.wasLie
-                    ? "bg-rose-600 text-white ring-2 ring-rose-300/60"
+                    ? "bg-rose-600 text-white ring-2 ring-rose-300/70"
                     : "bg-amber-400 text-slate-950 ring-2 ring-amber-200/80"
                 }`}
               >
-                {state.lastReveal.wasLie ? "BLUFF CAUGHT!" : "TELLING THE TRUTH!"}
+                {state.lastReveal.wasLie ? "LIAR!" : "HONEST!"}
               </div>
               <p className="text-xs text-slate-200">
-                <strong>{state.lastReveal.activePlayerName}</strong> claimed{" "}
-                {state.lastReveal.playedCards.length}×{" "}
+                Claimed {state.lastReveal.playedCards.length}×{" "}
                 <strong className="text-amber-300">
                   {state.lastReveal.declaredRank}
                 </strong>
@@ -713,6 +779,8 @@ export function GameTable({
           )}
         </div>
 
+        </div>
+
         {/* Spectator Badge + Reaction Bar */}
         {(isSpectator || state.winners?.includes(currentUser.uid)) && (
           <div className="w-full space-y-2">
@@ -733,7 +801,7 @@ export function GameTable({
 
       {/* Bottom Hand & Controls */}
       {!isSpectator && !state.winners?.includes(currentUser.uid) && (
-        <footer className="shrink-0 bg-emerald-950/85 backdrop-blur border-t border-amber-300/20 pb-14 sm:pb-3 pt-1.5">
+        <footer className="shrink-0 bg-black/45 backdrop-blur-md border-t border-amber-300/25 pb-14 sm:pb-3 pt-1.5">
           <div className="max-w-md mx-auto">
             {isMyTurn && !state.targetRank && (
               <div className="px-4 pb-2">
@@ -783,7 +851,7 @@ export function GameTable({
                 type="button"
                 disabled={!isMyTurn || selectedIds.length === 0 || busy}
                 onClick={handlePlay}
-                className="flex-1 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-black text-sm flex items-center justify-center gap-2 transition active:scale-95"
+                className={`flex-1 py-3 rounded-xl btn-3d ${accent.play} disabled:bg-slate-800 disabled:text-slate-500 font-black text-sm flex items-center justify-center gap-2`}
               >
                 <Send className="w-4 h-4" />
                 {selectedIds.length > 0

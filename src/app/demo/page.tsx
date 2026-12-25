@@ -271,8 +271,37 @@ export default function DemoPage() {
           </div>
         </div>
 
-        {/* Center Felt Table */}
-        <div className="w-full flex-1 min-h-[190px] rounded-[2rem] felt-surface border-2 gold-rim p-4 flex flex-col items-center justify-center gap-3 text-center">
+        {/* Center Oval Poker Table with Bot Maya & Bot Leo Seated Around It */}
+        <div className="relative w-full flex-1 min-h-[220px] flex items-center justify-center py-5 px-4">
+          {/* Bot Maya (Left Seat) */}
+          <div className="absolute left-2 top-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-0.5">
+            <div
+              className={`w-10 h-10 rounded-full flex items-center justify-center font-black text-xs border-2 bg-slate-950/90 shadow-lg ${
+                stage === "bot_maya_play" || stage === "bot_maya_bluff" || stage === "call_lie"
+                  ? "border-emerald-400 ring-2 ring-emerald-400 scale-110"
+                  : "border-white/25"
+              }`}
+            >
+              M
+            </div>
+            <span className="text-[10px] font-bold text-slate-100">Maya</span>
+          </div>
+
+          {/* Bot Leo (Right Seat) */}
+          <div className="absolute right-2 top-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-0.5">
+            <div
+              className={`w-10 h-10 rounded-full flex items-center justify-center font-black text-xs border-2 bg-slate-950/90 shadow-lg ${
+                stage === "bot_leo_play" || stage === "bot_leo_honest" || stage === "call_truth"
+                  ? "border-emerald-400 ring-2 ring-emerald-400 scale-110"
+                  : "border-white/25"
+              }`}
+            >
+              L
+            </div>
+            <span className="text-[10px] font-bold text-slate-100">Leo</span>
+          </div>
+
+          <div className="w-full h-full min-h-[180px] rounded-[999px] border-[6px] border-stone-900 ring-2 ring-amber-300/40 bg-[radial-gradient(ellipse_at_center,_#10b98138_0%,_#064e3b_55%,_#022c22_100%)] shadow-[0_18px_45px_rgba(0,0,0,0.65)] p-5 flex flex-col items-center justify-center gap-3 text-center">
           {(stage === "rank_pick" ||
             stage === "select_honest" ||
             stage === "play_honest" ||
@@ -402,6 +431,7 @@ export default function DemoPage() {
               </div>
             </div>
           )}
+        </div>
         </div>
       </main>
 

@@ -60,12 +60,15 @@ export type GamePhase =
   | "reveal"
   | "finished";
 
+export type TableTheme = "emerald" | "navy" | "crimson" | "midnight";
+
 export interface RoomConfig {
   maxParticipants: number; // 3..64
   mode: GameMode;
   deckCount: DeckCountOption;
   includeJokers: boolean;
-  turnDurationSec?: number; // 10, 15, 20, 30, 45
+  turnDurationSec?: number; // 0, 10, 15, 20, 30, 45
+  tableTheme?: TableTheme;
 }
 
 export interface RoomMeta {

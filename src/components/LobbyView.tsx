@@ -154,7 +154,11 @@ export function LobbyView({
   );
 
   return (
-    <div className="min-h-screen felt-surface text-slate-50 pb-10">
+    <div
+      className={`min-h-screen theme-${
+        room.config.tableTheme ?? "emerald"
+      } text-slate-50 pb-10`}
+    >
       <div className="max-w-md mx-auto px-4 pt-5 space-y-5">
         {/* Room Code & Share Card */}
         <div className="rounded-3xl bg-emerald-950/70 backdrop-blur border gold-rim p-5 text-center space-y-4">
@@ -320,6 +324,42 @@ export function LobbyView({
                     </button>
                   )
                 )}
+              </div>
+            </div>
+
+            {/* Table Felt Theme */}
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-xs text-slate-300">
+                <span>Table Theme</span>
+                <span className="font-bold text-amber-400 capitalize">
+                  {room.config.tableTheme ?? "emerald"}
+                </span>
+              </div>
+              <div className="grid grid-cols-4 gap-1.5">
+                {(
+                  [
+                    { id: "emerald", label: "Emerald", dot: "bg-emerald-500" },
+                    { id: "navy", label: "Navy", dot: "bg-sky-500" },
+                    { id: "crimson", label: "Crimson", dot: "bg-rose-500" },
+                    { id: "midnight", label: "Gold", dot: "bg-amber-400" },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() =>
+                      updateRoomConfig(roomCode, { tableTheme: t.id })
+                    }
+                    className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border flex items-center justify-center gap-1 transition ${
+                      (room.config.tableTheme ?? "emerald") === t.id
+                        ? "bg-amber-400 text-slate-950 border-amber-400"
+                        : "bg-slate-800 text-slate-300 border-slate-700"
+                    }`}
+                  >
+                    <span className={`w-2 h-2 rounded-full ${t.dot}`} />
+                    {t.label}
+                  </button>
+                ))}
               </div>
             </div>
 
