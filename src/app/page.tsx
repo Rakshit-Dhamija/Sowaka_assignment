@@ -161,6 +161,7 @@ export default function HomePage() {
 
           <button
             type="button"
+            suppressHydrationWarning
             onClick={() => router.push("/recent")}
             className="w-full py-3 px-4 rounded-2xl bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-300 font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98]"
           >
@@ -170,6 +171,7 @@ export default function HomePage() {
 
           <button
             type="button"
+            suppressHydrationWarning
             onClick={() => router.push("/demo")}
             className="w-full py-3 px-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/15 text-amber-300 font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98]"
           >

@@ -70,19 +70,56 @@ export default function RoomPage() {
     return attachPresence(roomCode, user.uid, isSpectator);
   }, [user, roomCode, joinStatus]);
 
-  // Subscribe to live room state
+  // Subscribe to live public room subtrees (keeps privateHands locked down)
   useEffect(() => {
     if (!user || !roomCode) return;
-    const roomRef = ref(db, `rooms/${roomCode}`);
-    return onValue(roomRef, (snap) => {
-      if (!snap.exists()) {
-        setRoom(null);
-        return;
-      }
-      const data = snap.val() as RoomData;
-      setRoom(data);
-      transferLeadershipIfNeeded(roomCode, data, user.uid);
-    });
+    const base = `rooms/${roomCode}`;
+    const unsubs = [
+      onValue(ref(db, `${base}/meta`), (snap) => {
+        if (!snap.exists()) return;
+        setRoom((prev) => ({
+          meta: snap.val(),
+          config: prev?.config ?? {
+            maxParticipants: 12,
+            mode: "classic",
+            deckCount: "auto",
+            includeJokers: false,
+            turnDurationSec: 20,
+          },
+          players: prev?.players,
+          spectators: prev?.spectators,
+          tournament: prev?.tournament,
+          reactions: prev?.reactions,
+          tables: prev?.tables,
+        }));
+      }),
+      onValue(ref(db, `${base}/config`), (snap) => {
+        if (!snap.exists()) return;
+        setRoom((prev) => (prev ? { ...prev, config: snap.val() } : prev));
+      }),
+      onValue(ref(db, `${base}/players`), (snap) => {
+        const players = snap.exists() ? snap.val() : {};
+        setRoom((prev) => {
+          if (!prev) return prev;
+          const next = { ...prev, players };
+          transferLeadershipIfNeeded(roomCode, next, user.uid);
+          return next;
+        });
+      }),
+      onValue(ref(db, `${base}/spectators`), (snap) => {
+        const spectators = snap.exists() ? snap.val() : {};
+        setRoom((prev) => (prev ? { ...prev, spectators } : prev));
+      }),
+      onValue(ref(db, `${base}/tournament`), (snap) => {
+        const tournament = snap.exists() ? snap.val() : undefined;
+        setRoom((prev) => (prev ? { ...prev, tournament } : prev));
+      }),
+      onValue(ref(db, `${base}/reactions`), (snap) => {
+        const reactions = snap.exists() ? snap.val() : {};
+        setRoom((prev) => (prev ? { ...prev, reactions } : prev));
+      }),
+    ];
+    return () => unsubs.forEach((u) => u());
   }, [user, roomCode]);
 
   // Determine the user's active table (if playing)
@@ -91,6 +128,58 @@ export default function RoomPage() {
     myPlayer?.tableId ||
     room?.tournament?.podIds?.[0] ||
     (room?.tables ? Object.keys(room.tables)[0] : undefined);
+
+  // Subscribe to the active table's public nodes (never privateHands of others)
+  useEffect(() => {
+    if (!user || !roomCode || !activeTableId) return;
+    const tBase = `rooms/${roomCode}/tables/${activeTableId}`;
+    const patchTable = (partial: Partial<NonNullable<RoomData["tables"]>[string]>) => {
+      setRoom((prev) => {
+        if (!prev) return prev;
+        const existing = prev.tables?.[activeTableId] ?? {
+          state: {
+            tableId: activeTableId,
+            podIndex: 0,
+            phase: "playing",
+            turnOrder: [],
+            activeTurnUid: null,
+            lastPlayerUid: null,
+            targetRank: null,
+            consecutivePasses: 0,
+            centerPileCount: 0,
+            turnExpiresAt: null,
+            challengeExpiresAt: null,
+            revealExpiresAt: null,
+            winners: [],
+            advanceCount: 1,
+          },
+        };
+        return {
+          ...prev,
+          tables: {
+            ...(prev.tables || {}),
+            [activeTableId]: { ...existing, ...partial },
+          },
+        };
+      });
+    };
+
+    const unsubs = [
+      onValue(ref(db, `${tBase}/state`), (snap) => {
+        if (snap.exists()) patchTable({ state: snap.val() });
+      }),
+      onValue(ref(db, `${tBase}/lastPlay`), (snap) => {
+        patchTable({ lastPlay: snap.exists() ? snap.val() : null });
+      }),
+      onValue(ref(db, `${tBase}/challengeLock`), (snap) => {
+        patchTable({ challengeLock: snap.exists() ? snap.val() : null });
+      }),
+      onValue(ref(db, `${tBase}/playerCardCounts`), (snap) => {
+        patchTable({ playerCardCounts: snap.exists() ? snap.val() : {} });
+      }),
+    ];
+    return () => unsubs.forEach((u) => u());
+  }, [user, roomCode, activeTableId]);
 
   // Subscribe privately to own hand only
   useEffect(() => {

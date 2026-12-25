@@ -120,15 +120,23 @@ export async function joinRoom(
   asSpectator = false
 ): Promise<JoinRoomResult> {
   const code = roomCode.toUpperCase();
-  const roomRef = ref(db, `rooms/${code}`);
-  const snap = await get(roomRef);
+  const [metaSnap, configSnap, playersSnap] = await Promise.all([
+    get(ref(db, `rooms/${code}/meta`)),
+    get(ref(db, `rooms/${code}/config`)),
+    get(ref(db, `rooms/${code}/players`)),
+  ]);
 
-  if (!snap.exists()) {
+  if (!metaSnap.exists()) {
     return { status: "not_found" };
   }
 
-  const room = snap.val() as RoomData;
-  const players = room.players || {};
+  const meta = metaSnap.val() as RoomData["meta"];
+  const config = (configSnap.exists()
+    ? configSnap.val()
+    : DEFAULT_ROOM_CONFIG) as RoomData["config"];
+  const players = (playersSnap.exists()
+    ? playersSnap.val()
+    : {}) as Record<string, PlayerProfile>;
   const existingPlayer = players[user.uid];
 
   if (existingPlayer) {
@@ -141,7 +149,7 @@ export async function joinRoom(
     return { status: "rejoined" };
   }
 
-  if (asSpectator || room.meta.status !== "lobby") {
+  if (asSpectator || meta.status !== "lobby") {
     const spectatorProfile: PlayerProfile = {
       uid: user.uid,
       displayName: user.displayName || "Spectator",
@@ -161,7 +169,7 @@ export async function joinRoom(
   const currentOnlineCount = Object.values(players).filter(
     (p) => p && p.uid && p.displayName && p.online && !p.isSpectator
   ).length;
-  if (currentOnlineCount >= room.config.maxParticipants) {
+  if (currentOnlineCount >= config.maxParticipants) {
     return { status: "full" };
   }
 
