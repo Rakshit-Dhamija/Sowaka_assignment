@@ -142,8 +142,10 @@ export async function joinRoom(
     return { status: "spectator" };
   }
 
-  const currentCount = Object.keys(players).length;
-  if (currentCount >= room.config.maxParticipants) {
+  const currentOnlineCount = Object.values(players).filter(
+    (p) => p && p.uid && p.displayName && p.online && !p.isSpectator
+  ).length;
+  if (currentOnlineCount >= room.config.maxParticipants) {
     return { status: "full" };
   }
 
@@ -203,7 +205,7 @@ export async function switchSpectatorToPlayer(
   if (room.meta.status !== "lobby") return false;
 
   const currentCount = Object.values(room.players || {}).filter(
-    (p) => p && p.uid && p.displayName
+    (p) => p && p.uid && p.displayName && p.online && !p.isSpectator
   ).length;
   if (currentCount >= room.config.maxParticipants) return false;
 

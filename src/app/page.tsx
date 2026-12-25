@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut, Plus, ArrowRight, Spade } from "lucide-react";
+import { LogOut, Plus, ArrowRight, Spade, Clock } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { createRoom } from "@/lib/roomService";
 
@@ -142,6 +142,15 @@ export default function HomePage() {
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
+
+          <button
+            type="button"
+            onClick={() => router.push("/recent")}
+            className="w-full py-3 px-4 rounded-2xl bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-300 font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98]"
+          >
+            <Clock className="w-4 h-4 text-amber-400" />
+            Recent Games &amp; Rejoin
+          </button>
 
           {!loading && !user && configured && (
             <button

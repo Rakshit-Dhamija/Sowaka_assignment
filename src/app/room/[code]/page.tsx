@@ -12,6 +12,7 @@ import {
   joinRoom,
   transferLeadershipIfNeeded,
 } from "@/lib/roomService";
+import { saveRecentRoom } from "@/lib/recentRooms";
 import { LobbyView } from "@/components/LobbyView";
 import { GameTable } from "@/components/GameTable";
 
@@ -47,8 +48,10 @@ export default function RoomPage() {
       } else if (result.status === "not_found") {
         setJoinStatus("not_found");
       } else if (result.status === "spectator") {
+        saveRecentRoom(roomCode);
         setJoinStatus("spectator");
       } else {
+        saveRecentRoom(roomCode);
         setJoinStatus("ready");
       }
     };
@@ -179,7 +182,9 @@ export default function RoomPage() {
   }
 
   const isSpectator =
-    (!myPlayer && joinStatus === "spectator") || Boolean(myPlayer?.eliminated);
+    Boolean(room.spectators?.[user.uid]) ||
+    (!myPlayer?.uid && joinStatus === "spectator") ||
+    Boolean(myPlayer?.eliminated);
 
   if (room.meta.status === "lobby") {
     return (
