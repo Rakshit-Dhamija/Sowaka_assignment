@@ -28,7 +28,7 @@ export function CardHand({
   }
 
   return (
-    <div className="w-full max-h-44 overflow-y-auto py-3 px-3 no-scrollbar">
+    <div className="w-full max-h-56 overflow-y-auto py-2 px-3 no-scrollbar">
       <div className="flex flex-wrap items-center justify-center gap-2">
         {cards.map((card) => {
           const isSelected = selectedIds.includes(card.id);

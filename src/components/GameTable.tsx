@@ -304,7 +304,7 @@ export function GameTable({
     !dismissedAlonePrompt;
 
   return (
-    <div className="h-[100dvh] overflow-hidden bg-slate-950 text-slate-50 flex flex-col justify-between">
+    <div className="min-h-[100dvh] bg-slate-950 text-slate-50 flex flex-col justify-between">
       {/* Sticky Top Bar */}
       <header className="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800">
         <div className="max-w-md mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
@@ -392,7 +392,7 @@ export function GameTable({
       </header>
 
       {/* Main Felt Table Area */}
-      <main className="flex-1 min-h-0 max-w-md w-full mx-auto px-3 py-2 flex flex-col items-center justify-between gap-2 overflow-hidden">
+      <main className="flex-1 min-h-[220px] max-w-md w-full mx-auto px-3 py-2 flex flex-col items-center justify-between gap-2">
         {/* Tournament Round & Table Badge */}
         {room.config.mode === "tournament" && room.tournament && (
           <div className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs">

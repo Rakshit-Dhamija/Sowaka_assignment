@@ -93,11 +93,11 @@ export function LobbyView({
 
   const isLeader = room.meta.leaderUid === currentUid;
   const players = Object.entries(room.players || {})
-    .filter(([, p]) => p && p.uid && p.displayName)
+    .filter(([, p]) => p && p.uid && p.displayName && p.online)
     .map(([uid, p]) => ({ ...p, uid: p.uid || uid }))
     .sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
   const spectators = Object.entries(room.spectators || {})
-    .filter(([, s]) => s && s.displayName)
+    .filter(([, s]) => s && s.displayName && s.online)
     .map(([uid, s]) => ({ ...s, uid: s.uid || uid }));
   const onlinePlayers = players.filter((p) => p.online);
   const canStart = onlinePlayers.length >= MIN_PLAYERS_TO_START;
