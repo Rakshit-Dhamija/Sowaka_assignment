@@ -7,32 +7,34 @@ Mobile-first, real-time multiplayer **Bluff** for workplace breaks and office to
 ```mermaid
 flowchart LR
     P["Phone / Browser (Next.js + Tailwind)"] -->|Google OAuth| A["Firebase Auth"]
-    P <-->|WebSockets wss://| D["Firebase Realtime DB (asia-southeast1)"]
+    P <-->|Scoped WebSockets wss://| D["Firebase Realtime DB (asia-southeast1)"]
     P -->|Static / SSR| N["Netlify Hosting"]
 ```
 
-- **Why Firebase:** Native `onDisconnect()` presence and `runTransaction()` atomic locks with zero backend server to maintain.
+- **Why Firebase:** Native `onDisconnect()` presence, `.info/serverTimeOffset` clock sync, and `runTransaction()` atomic locks with zero backend server to maintain.
 - **No Redis needed:** Firebase RTDB already handles live pub/sub, locks, and presence over WebSockets.
 
 ## Game Flow
 
 ```mermaid
 flowchart LR
-    L["Lobby (QR / Code)"] --> D["Deal Cards"]
+    L["Lobby (QR / Code / Theme)"] --> D["Deal to Online Players"]
     D --> T["Play 1 to decks x 4 or Pass"]
     T --> C["5s CALL BLUFF! (atomic lock)"]
     C -->|No Call| T
-    C -->|Challenged| R["4s Reveal"]
-    R -->|Lie| LP["Liar Takes Pile"]
-    R -->|Truth| CP["Challenger Takes Pile"]
+    C -->|Challenged| R["4s Face-Off Reveal"]
+    R -->|LIAR!| LP["Liar Takes Pile"]
+    R -->|HONEST!| CP["Challenger Takes Pile"]
     LP --> T
     CP --> T
 ```
 
 ## Key Features
-- **Interactive Tutorial (`/demo`):** 8-step no-login guided game with hovering coach bubbles (declare rank, honest play, pass, bluff, catch lie, false call penalty).
+- **Oval Poker Table & Themes:** Players sit around the left, top, and right edges of a cushioned oval table. Leader can switch live between **Emerald**, **Royal Navy**, **Crimson Velvet**, and **Midnight Gold**.
+- **Interactive Tutorial (`/demo`):** 8-step no-login guided game on the same oval poker table with hovering coach bubbles and custom sounds.
+- **Custom Web Audio Sounds:** Distinct synthesized sounds for toggles, card clicks, play, pass, start game, `CALL BLUFF!`, `HONEST!`, and `LIAR!`, with a remembered mute toggle (`localStorage`).
 - **Recent Games (`/recent`):** One-tap rejoin showing live status (`In Lobby`, `In Progress`, `Finished`).
-- **Leader Controls:** Max players `3-64` (locked to live count), `Classic` or `Tournament` mode, `1-6` or `Auto` decks, optional turn timer (`Off` to `45s`), wild Jokers toggle.
+- **Leader Controls:** Max players `3-64` (locked to live count), `Classic` or `Tournament`, `1-6` or `Auto` decks, turn timer (`Off`, `10s-45s`), wild Jokers toggle.
 - **Leader Handoff & Spectators:** Offline/departed leaders pass the crown automatically. Spectators can never become leader and can join if a lobby slot opens.
 
 ## Scalability (Tournament Pods)
@@ -53,12 +55,15 @@ Each pod writes only to `tables/{tableId}`, isolating traffic across tables.
 | **Region** | `asia-southeast1` (Singapore) |
 | **Live updates** | ~40-120 ms (WebSockets) |
 | **Atomic Bluff lock** | ~60-150 ms (`runTransaction`) |
+| **Clock sync** | `.info/serverTimeOffset` |
 | **Hosting cost** | Firebase Spark + Netlify free tiers |
 
 ## Security (`database.rules.json`)
 - Google OAuth required for all room reads/writes.
-- Private hands (`privateHands/{uid}`) readable only by the owner.
-- Only `leaderUid` edits room `config`.
+- **No cascading read on `rooms/$roomCode`:** clients subscribe only to public subtrees (`meta`, `config`, `players`, `spectators`, `tournament`, `reactions`, and public table fields).
+- **Private hands (`privateHands/{uid}`):** readable only by `auth.uid === $uid`.
+- **Open-redirect protection:** `/login?redirect=` accepts only single-leading-slash relative paths.
+- Only `leaderUid` edits room `config` (including `tableTheme` and `turnDurationSec`).
 
 ## Setup
 ```bash
