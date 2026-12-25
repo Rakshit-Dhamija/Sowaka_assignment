@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut, Plus, ArrowRight, Spade, Clock } from "lucide-react";
+import { LogOut, Plus, ArrowRight, Spade, Clock, Sparkles } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { createRoom } from "@/lib/roomService";
 
@@ -150,6 +150,15 @@ export default function HomePage() {
           >
             <Clock className="w-4 h-4 text-amber-400" />
             Recent Games &amp; Rejoin
+          </button>
+
+          <button
+            type="button"
+            onClick={() => router.push("/demo")}
+            className="w-full py-3 px-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/15 text-amber-300 font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98]"
+          >
+            <Sparkles className="w-4 h-4" />
+            Play Tutorial (No Login)
           </button>
 
           {!loading && !user && configured && (
