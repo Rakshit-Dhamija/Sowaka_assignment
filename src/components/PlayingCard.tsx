@@ -30,11 +30,11 @@ export function PlayingCard({
   if (faceDown || !card) {
     return (
       <div
-        className={`${sizeClasses} bg-gradient-to-br from-emerald-800 via-emerald-900 to-slate-950 border-2 border-emerald-400/40 shadow-lg flex items-center justify-center select-none ${className}`}
+        className={`${sizeClasses} card-back-ornate border-2 border-amber-300/60 shadow-[0_8px_20px_rgba(0,0,0,0.45)] flex items-center justify-center p-1 select-none ${className}`}
       >
-        <div className="w-[75%] h-[80%] rounded border border-emerald-400/30 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-emerald-500/20 to-transparent flex items-center justify-center">
-          <span className="text-emerald-300/60 font-bold text-[10px] tracking-widest">
-            B
+        <div className="w-full h-full rounded border border-amber-300/45 bg-emerald-950/50 flex items-center justify-center">
+          <span className="text-amber-300 font-serif font-black text-xs tracking-widest">
+            ♠
           </span>
         </div>
       </div>
@@ -44,49 +44,34 @@ export function PlayingCard({
   const isJoker = card.rank === "JOKER";
   const red = isRedSuit(card.suit);
   const symbol = getSuitSymbol(card.suit);
+  const colorClass = isJoker
+    ? "text-purple-700"
+    : red
+    ? "text-rose-600"
+    : "text-slate-900";
 
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`${sizeClasses} relative bg-white border-2 shadow-md flex flex-col justify-between p-1.5 select-none transition-all duration-150 ease-out active:scale-95 ${
+      className={`${sizeClasses} relative bg-[#faf7f0] border-2 shadow-[0_6px_16px_rgba(0,0,0,0.35)] flex flex-col justify-between p-1.5 select-none transition-all duration-150 ease-out active:scale-95 ${
         selected
-          ? "border-amber-400 -translate-y-1 scale-105 shadow-amber-400/40 shadow-lg ring-2 ring-amber-400/70 z-20"
-          : "border-slate-300 hover:-translate-y-0.5 hover:border-slate-400"
+          ? "border-amber-400 -translate-y-1.5 scale-105 shadow-[0_10px_24px_rgba(251,191,36,0.45)] ring-2 ring-amber-300/80 z-20"
+          : "border-stone-300/90 hover:-translate-y-0.5 hover:border-amber-300/70"
       } ${onClick ? "cursor-pointer" : "cursor-default"} ${className}`}
     >
-      <div
-        className={`flex items-center gap-0.5 leading-none font-bold ${
-          isJoker
-            ? "text-purple-600"
-            : red
-            ? "text-rose-600"
-            : "text-slate-900"
-        }`}
-      >
+      <div className="pointer-events-none absolute inset-[3px] rounded border border-stone-200/70" />
+
+      <div className={`flex items-center gap-0.5 leading-none font-black ${colorClass}`}>
         <span>{isJoker ? "★" : card.rank}</span>
       </div>
 
-      <div
-        className={`text-center text-xl leading-none font-bold ${
-          isJoker
-            ? "text-purple-600"
-            : red
-            ? "text-rose-600"
-            : "text-slate-900"
-        }`}
-      >
+      <div className={`text-center text-lg leading-none font-black ${colorClass}`}>
         {isJoker ? "JKR" : symbol}
       </div>
 
       <div
-        className={`flex items-center justify-end gap-0.5 leading-none font-bold rotate-180 ${
-          isJoker
-            ? "text-purple-600"
-            : red
-            ? "text-rose-600"
-            : "text-slate-900"
-        }`}
+        className={`flex items-center justify-end gap-0.5 leading-none font-black rotate-180 ${colorClass}`}
       >
         <span>{isJoker ? "★" : card.rank}</span>
       </div>

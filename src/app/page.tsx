@@ -131,12 +131,12 @@ export default function HomePage() {
             {creating ? "Creating Room..." : "Create Room"}
           </button>
 
-          <div className="relative flex items-center justify-center">
-            <div className="border-t border-slate-800 w-full" />
-            <span className="bg-slate-950 px-3 text-xs text-slate-500 uppercase tracking-wider">
+          <div className="flex items-center gap-3">
+            <div className="border-t border-emerald-400/20 flex-1" />
+            <span className="text-[11px] font-semibold text-emerald-200/60 uppercase tracking-widest whitespace-nowrap shrink-0">
               or join
             </span>
-            <div className="border-t border-slate-800 w-full" />
+            <div className="border-t border-emerald-400/20 flex-1" />
           </div>
 
           <form onSubmit={handleJoinRoom} className="space-y-3">
