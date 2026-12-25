@@ -30,7 +30,8 @@ flowchart LR
 ```
 
 ## Key Features
-- **Oval Poker Table & Themes:** Players sit around the rim of an oval table behind animal masks. The host picks the felt in the lobby: **Crimson**, **Emerald**, **Navy**, or **Gold**.
+- **Oval Poker Table & Themes:** Players sit around the rim of an oval table. The host picks the felt in the lobby: **Crimson**, **Emerald**, **Navy**, or **Gold**.
+- **End-of-Game Stats:** Results screen shows each player's personal breakdown (bluffs caught, times caught lying, wrong calls) tracked live with no extra database writes.
 - **Interactive Tutorial (`/demo`):** 8-step no-login guided game on the same oval poker table with captions that say what to do next and custom sounds.
 - **Custom Web Audio Sounds:** Distinct synthesized sounds for toggles, card clicks, play, pass, start game, calling bluff, a true claim, and a lie, with a remembered mute toggle (`localStorage`).
 - **Recent Games (`/recent`):** One-tap rejoin showing live status (`In the lobby`, `Playing now`, `Finished`).

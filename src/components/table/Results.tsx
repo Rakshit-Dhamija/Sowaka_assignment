@@ -10,6 +10,8 @@ export interface Standing {
   mask: MaskName;
   /** "Out", "4 cards", "Goes through". */
   result: string;
+  /** Optional per-player stats summary (e.g., bluffs caught). */
+  detail?: string;
   best: boolean;
 }
 
@@ -51,9 +53,14 @@ export function Results({
                 <span className="numerals w-6 shrink-0 text-sm font-bold text-gold/80">
                   {idx + 1}.
                 </span>
-                <span className="min-w-0 flex-1 truncate font-medium">
-                  {s.name}
-                </span>
+                <div className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{s.name}</span>
+                  {s.detail && (
+                    <span className="block truncate text-xs text-bone/75">
+                      {s.detail}
+                    </span>
+                  )}
+                </div>
                 <span
                   className={`numerals text-sm ${s.best ? "text-gold" : "text-bone"}`}
                 >

@@ -64,14 +64,18 @@ export function Reveal({
       <div className="reveal-body">
         <div className="reveal-faceoff">
           <div className="reveal-side">
-            <Mask mask={accused.mask} className="reveal-mask" />
+            <div className="reveal-mask flex items-center justify-center rounded-full bg-gradient-to-br from-stone-800 to-stone-950 border-2 border-gold/50 text-ivory font-sans font-extrabold text-xl shadow-lg">
+              {accused.name.charAt(0).toUpperCase()}
+            </div>
             <p className="reveal-says">
               &ldquo;{claimText(declaredRank, n)}.&rdquo;
             </p>
             <p className="reveal-who">{accused.name}</p>
           </div>
           <div className="reveal-side">
-            <Mask mask={challenger.mask} className="reveal-mask -scale-x-100" />
+            <div className="reveal-mask flex items-center justify-center rounded-full bg-gradient-to-br from-stone-800 to-stone-950 border-2 border-gold/50 text-ivory font-sans font-extrabold text-xl shadow-lg">
+              {challenger.name.charAt(0).toUpperCase()}
+            </div>
             <p className="reveal-says reveal-call">&ldquo;Bluff.&rdquo;</p>
             <p className="reveal-who">{challenger.name}</p>
           </div>

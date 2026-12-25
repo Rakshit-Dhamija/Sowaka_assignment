@@ -253,6 +253,42 @@ export function GameTable({
   const maxCardsPerPlay =
     resolveDeckCount(room.config.deckCount, state.turnOrder.length) * 4;
 
+  // Track per-player match stats during the game for the Results screen
+  const statsRef = useRef<
+    Record<
+      string,
+      { bluffsCaught: number; wrongCalls: number; timesCaught: number }
+    >
+  >({});
+  const lastStatRevealRef = useRef<number | null>(null);
+  useEffect(() => {
+    const reveal = state.lastReveal;
+    if (
+      state.phase !== "reveal" ||
+      !reveal ||
+      lastStatRevealRef.current === reveal.resolvedAt
+    ) {
+      return;
+    }
+    lastStatRevealRef.current = reveal.resolvedAt;
+    const ensure = (uid: string) => {
+      if (!statsRef.current[uid]) {
+        statsRef.current[uid] = {
+          bluffsCaught: 0,
+          wrongCalls: 0,
+          timesCaught: 0,
+        };
+      }
+      return statsRef.current[uid];
+    };
+    if (reveal.wasLie) {
+      ensure(reveal.challengerUid).bluffsCaught += 1;
+      ensure(reveal.activePlayerUid).timesCaught += 1;
+    } else {
+      ensure(reveal.challengerUid).wrongCalls += 1;
+    }
+  }, [state.phase, state.lastReveal]);
+
   // Play distinct reveal sound when a bluff is resolved
   const soundRevealRef = useRef<number | null>(null);
   useEffect(() => {
@@ -754,7 +790,7 @@ export function GameTable({
           >
             Leave
           </button>
-          {isLeader && (
+          {(isLeader || !players[room.meta.leaderUid]?.online) && (
             <button
               type="button"
               disabled={busy}
@@ -878,17 +914,35 @@ export function GameTable({
     const rest = state.turnOrder
       .filter((uid) => !winners.includes(uid))
       .sort((a, b) => count(a) - count(b));
-    return [...winners, ...rest].map((uid) => ({
-      id: uid,
-      name: nameOf(uid, "Left the table"),
-      mask: maskOf(uid),
-      best: winners.includes(uid),
-      result: winners.includes(uid)
-        ? state.advanceCount > 1
-          ? "Goes through"
-          : "Out"
-        : `${count(uid)} ${count(uid) === 1 ? "card" : "cards"}`,
-    }));
+    return [...winners, ...rest].map((uid) => {
+      const s = statsRef.current[uid];
+      const parts: string[] = [];
+      if (s?.bluffsCaught) {
+        parts.push(
+          `${s.bluffsCaught} bluff${s.bluffsCaught === 1 ? "" : "s"} caught`
+        );
+      }
+      if (s?.timesCaught) {
+        parts.push(`caught ${s.timesCaught}×`);
+      }
+      if (s?.wrongCalls) {
+        parts.push(
+          `${s.wrongCalls} wrong call${s.wrongCalls === 1 ? "" : "s"}`
+        );
+      }
+      return {
+        id: uid,
+        name: nameOf(uid, "Left the table"),
+        mask: maskOf(uid),
+        detail: parts.length > 0 ? parts.join(" · ") : "Clean game",
+        best: winners.includes(uid),
+        result: winners.includes(uid)
+          ? state.advanceCount > 1
+            ? "Goes through"
+            : "Out"
+          : `${count(uid)} ${count(uid) === 1 ? "card" : "cards"}`,
+      };
+    });
   }
 }
 

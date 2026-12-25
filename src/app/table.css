@@ -82,6 +82,13 @@
   --dial: min(60cqw, 44cqh, 300px);
   --mid: 50%;
 }
+/* Keep mobile action buttons clear of the floating Netlify badge */
+@media (max-width: 640px) {
+  .controls {
+    padding-bottom: max(3.75rem, env(safe-area-inset-bottom)) !important;
+  }
+}
+
 /* Ensure bold, readable numerals without thin Bodoni hairlines */
 .pile-count strong,
 .countdown-number {
@@ -1013,7 +1020,14 @@
   .stage[data-crowd="true"] {
     --mask: 62px;
   }
-  /* Ensure bold, readable numerals without thin Bodoni hairlines */
+  /* Keep mobile action buttons clear of the floating Netlify badge */
+@media (max-width: 640px) {
+  .controls {
+    padding-bottom: max(3.75rem, env(safe-area-inset-bottom)) !important;
+  }
+}
+
+/* Ensure bold, readable numerals without thin Bodoni hairlines */
 .pile-count strong,
 .countdown-number {
   font-family: theme("fontFamily.sans") !important;
