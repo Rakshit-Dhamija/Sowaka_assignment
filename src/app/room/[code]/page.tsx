@@ -270,10 +270,17 @@ export default function RoomPage() {
     );
   }
 
+  const activeTable = activeTableId ? room.tables?.[activeTableId] : undefined;
+  const notInTurnOrder = Boolean(
+    room.meta.status !== "lobby" &&
+      activeTable?.state?.turnOrder?.length &&
+      !activeTable.state.turnOrder.includes(user.uid)
+  );
   const isSpectator =
     Boolean(room.spectators?.[user.uid]) ||
     (!myPlayer?.uid && joinStatus === "spectator") ||
-    Boolean(myPlayer?.eliminated);
+    Boolean(myPlayer?.eliminated) ||
+    notInTurnOrder;
 
   if (room.meta.status === "lobby") {
     return (
@@ -286,7 +293,6 @@ export default function RoomPage() {
     );
   }
 
-  const activeTable = activeTableId ? room.tables?.[activeTableId] : undefined;
   if (!activeTable) {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400 text-sm">
